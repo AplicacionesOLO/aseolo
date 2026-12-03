@@ -1,0 +1,325 @@
+import { useState } from 'react';
+import Modal from '@/components/base/Modal';
+import type { PerfilAdmin } from '@/services/adminOrganizacionService';
+import type { ComiteFila } from '@/services/adminOrganizacionService';
+import {
+  convertirAcuerdoEnTarea,
+  eliminarAcuerdo,
+  guardarAcuerdo,
+  type AcuerdoFila,
+  type EstadoDecision,
+  type PuntoAgenda,
+} from '@/services/adminSesionesService';
+import {
+  AreaTexto,
+  AvisoError,
+  BotonPrimario,
+  BotonSecundario,
+  Campo,
+  Confirmacion,
+  Entrada,
+  EstadoVacio,
+  EtiquetaEstado,
+  Selector,
+} from '@/pages/admin/components/ui';
+
+const formularioVacio = {
+  puntoAgendaId: '',
+  texto: '',
+  estadoDecision: 'pendiente' as EstadoDecision,
+  votosAFavor: 0,
+  votosEnContra: 0,
+  abstenciones: 0,
+};
+
+const tareaVacia = {
+  titulo: '',
+  descripcion: '',
+  comiteId: '',
+  responsableId: '',
+  fechaLimite: '',
+  prioridad: 'media',
+};
+
+export default function AcuerdosPanel({
+  sesionId,
+  acuerdos,
+  puntos,
+  comites,
+  perfiles,
+  onRefresh,
+}: {
+  sesionId: string;
+  acuerdos: AcuerdoFila[];
+  puntos: PuntoAgenda[];
+  comites: ComiteFila[];
+  perfiles: PerfilAdmin[];
+  onRefresh: () => Promise<void>;
+}) {
+  const [modalAbierto, setModalAbierto] = useState(false);
+  const [editando, setEditando] = useState<AcuerdoFila | null>(null);
+  const [formulario, setFormulario] = useState(formularioVacio);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const [errorFormulario, setErrorFormulario] = useState('');
+  const [paraEliminar, setParaEliminar] = useState<AcuerdoFila | null>(null);
+  const [eliminando, setEliminando] = useState(false);
+
+  const [acuerdoATarea, setAcuerdoATarea] = useState<AcuerdoFila | null>(null);
+  const [tarea, setTarea] = useState(tareaVacia);
+  const [creandoTarea, setCreandoTarea] = useState(false);
+  const [errorTarea, setErrorTarea] = useState('');
+
+  const abrirNuevo = () => {
+    setEditando(null);
+    setFormulario(formularioVacio);
+    setErrorFormulario('');
+    setModalAbierto(true);
+  };
+
+  const abrirEdicion = (acuerdo: AcuerdoFila) => {
+    setEditando(acuerdo);
+    setFormulario({
+      puntoAgendaId: acuerdo.puntoAgendaId ?? '',
+      texto: acuerdo.texto,
+      estadoDecision: acuerdo.estadoDecision,
+      votosAFavor: acuerdo.votosAFavor,
+      votosEnContra: acuerdo.votosEnContra,
+      abstenciones: acuerdo.abstenciones,
+    });
+    setErrorFormulario('');
+    setModalAbierto(true);
+  };
+
+  const guardar = async () => {
+    if (!formulario.texto.trim()) {
+      setErrorFormulario('El texto del acuerdo es obligatorio.');
+      return;
+    }
+    setGuardando(true);
+    setErrorFormulario('');
+    try {
+      await guardarAcuerdo({
+        id: editando?.id,
+        sesionId,
+        puntoAgendaId: formulario.puntoAgendaId || null,
+        texto: formulario.texto,
+        estadoDecision: formulario.estadoDecision,
+        votosAFavor: formulario.votosAFavor,
+        votosEnContra: formulario.votosEnContra,
+        abstenciones: formulario.abstenciones,
+      });
+      setModalAbierto(false);
+      await onRefresh();
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setErrorFormulario('No pudimos guardar el acuerdo.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const abrirTarea = (acuerdo: AcuerdoFila) => {
+    setAcuerdoATarea(acuerdo);
+    setTarea({ ...tareaVacia, titulo: acuerdo.texto.slice(0, 90), descripcion: acuerdo.texto });
+    setErrorTarea('');
+  };
+
+  const crearTarea = async () => {
+    if (!acuerdoATarea) return;
+    if (!tarea.titulo.trim()) {
+      setErrorTarea('El título de la tarea es obligatorio.');
+      return;
+    }
+    setCreandoTarea(true);
+    setErrorTarea('');
+    try {
+      await convertirAcuerdoEnTarea(acuerdoATarea.id, {
+        titulo: tarea.titulo,
+        descripcion: tarea.descripcion,
+        comiteId: tarea.comiteId || null,
+        responsableId: tarea.responsableId || null,
+        fechaLimite: tarea.fechaLimite || null,
+        prioridad: tarea.prioridad,
+      });
+      setAcuerdoATarea(null);
+      await onRefresh();
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setErrorTarea(errorCapturado instanceof Error ? errorCapturado.message : 'No pudimos crear la tarea.');
+    } finally {
+      setCreandoTarea(false);
+    }
+  };
+
+  const confirmarEliminar = async () => {
+    if (!paraEliminar) return;
+    setEliminando(true);
+    try {
+      await eliminarAcuerdo(paraEliminar.id);
+      setParaEliminar(null);
+      await onRefresh();
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setError('No pudimos eliminar el acuerdo.');
+    } finally {
+      setEliminando(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-foreground-700">{acuerdos.length} acuerdos registrados</p>
+        <BotonPrimario type="button" icono="ri-add-line" onClick={abrirNuevo}>
+          Nuevo acuerdo
+        </BotonPrimario>
+      </div>
+
+      {error ? <AvisoError mensaje={error} /> : null}
+
+      {acuerdos.length === 0 ? (
+        <EstadoVacio titulo="Sin acuerdos" mensaje="Registrá los acuerdos votados y convertí los compromisos en tareas." icono="ri-file-text-line" />
+      ) : (
+        <div className="space-y-2.5">
+          {acuerdos.map((acuerdo) => (
+            <article key={acuerdo.id} className="rounded-xl border border-foreground-950/10 bg-background-50 p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <EtiquetaEstado estado={acuerdo.estadoDecision} />
+                {acuerdo.tareaId ? (
+                  <span className="flex items-center gap-1 rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-primary-800">
+                    <i className="ri-link text-[10px]" aria-hidden="true" />
+                    Tarea creada
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-foreground-800">{acuerdo.texto}</p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                <span className="rounded-full bg-accent-100 px-2 py-0.5 text-accent-900">{acuerdo.votosAFavor} a favor</span>
+                <span className="rounded-full bg-secondary-100 px-2 py-0.5 text-secondary-900">{acuerdo.votosEnContra} en contra</span>
+                <span className="rounded-full bg-background-200 px-2 py-0.5 text-foreground-700">{acuerdo.abstenciones} abstenciones</span>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-foreground-950/10 pt-2.5">
+                {!acuerdo.tareaId ? (
+                  <button
+                    type="button"
+                    onClick={() => abrirTarea(acuerdo)}
+                    className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-primary-600 px-3 py-1.5 text-[11px] font-bold text-background-50 hover:bg-primary-700"
+                  >
+                    <i className="ri-todo-line text-sm" aria-hidden="true" />
+                    Convertir en tarea
+                  </button>
+                ) : null}
+                <button type="button" onClick={() => abrirEdicion(acuerdo)} className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-background-100 px-3 py-1.5 text-[11px] font-bold text-foreground-700 hover:bg-background-200">
+                  <i className="ri-edit-line text-sm" aria-hidden="true" />
+                  Editar
+                </button>
+                <button type="button" onClick={() => setParaEliminar(acuerdo)} className="ml-auto flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold text-secondary-700 hover:bg-secondary-50">
+                  <i className="ri-delete-bin-line text-sm" aria-hidden="true" />
+                  Eliminar
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <Modal open={modalAbierto} onClose={() => setModalAbierto(false)} title={editando ? 'Editar acuerdo' : 'Nuevo acuerdo'} wide>
+        <div className="space-y-4">
+          {errorFormulario ? <AvisoError mensaje={errorFormulario} /> : null}
+          <Campo etiqueta="Punto de agenda relacionado">
+            <Selector value={formulario.puntoAgendaId} onChange={(evento) => setFormulario({ ...formulario, puntoAgendaId: evento.target.value })}>
+              <option value="">Sin punto asociado</option>
+              {puntos.map((punto) => (
+                <option key={punto.id} value={punto.id}>{punto.orden}. {punto.titulo}</option>
+              ))}
+            </Selector>
+          </Campo>
+          <Campo etiqueta="Texto del acuerdo">
+            <AreaTexto rows={4} value={formulario.texto} onChange={(evento) => setFormulario({ ...formulario, texto: evento.target.value })} />
+          </Campo>
+          <div className="grid gap-4 sm:grid-cols-4">
+            <Campo etiqueta="Decisión">
+              <Selector value={formulario.estadoDecision} onChange={(evento) => setFormulario({ ...formulario, estadoDecision: evento.target.value as EstadoDecision })}>
+                <option value="pendiente">Pendiente</option>
+                <option value="aprobado">Aprobado</option>
+                <option value="rechazado">Rechazado</option>
+              </Selector>
+            </Campo>
+            <Campo etiqueta="A favor">
+              <Entrada type="number" min={0} value={formulario.votosAFavor} onChange={(evento) => setFormulario({ ...formulario, votosAFavor: Number(evento.target.value) })} />
+            </Campo>
+            <Campo etiqueta="En contra">
+              <Entrada type="number" min={0} value={formulario.votosEnContra} onChange={(evento) => setFormulario({ ...formulario, votosEnContra: Number(evento.target.value) })} />
+            </Campo>
+            <Campo etiqueta="Abstenciones">
+              <Entrada type="number" min={0} value={formulario.abstenciones} onChange={(evento) => setFormulario({ ...formulario, abstenciones: Number(evento.target.value) })} />
+            </Campo>
+          </div>
+          <div className="flex flex-col-reverse gap-2 border-t border-foreground-950/10 pt-4 sm:flex-row sm:justify-end">
+            <BotonSecundario type="button" onClick={() => setModalAbierto(false)} disabled={guardando}>Cancelar</BotonSecundario>
+            <BotonPrimario type="button" onClick={() => void guardar()} disabled={guardando} icono="ri-save-3-line">
+              {guardando ? 'Guardando…' : 'Guardar acuerdo'}
+            </BotonPrimario>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={acuerdoATarea !== null} onClose={() => setAcuerdoATarea(null)} title="Convertir acuerdo en tarea" description="La tarea conserva el vínculo con la sesión y el acuerdo de origen." wide>
+        <div className="space-y-4">
+          {errorTarea ? <AvisoError mensaje={errorTarea} /> : null}
+          <Campo etiqueta="Título de la tarea">
+            <Entrada value={tarea.titulo} onChange={(evento) => setTarea({ ...tarea, titulo: evento.target.value })} />
+          </Campo>
+          <Campo etiqueta="Descripción">
+            <AreaTexto rows={3} value={tarea.descripcion} onChange={(evento) => setTarea({ ...tarea, descripcion: evento.target.value })} />
+          </Campo>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo etiqueta="Comité">
+              <Selector value={tarea.comiteId} onChange={(evento) => setTarea({ ...tarea, comiteId: evento.target.value })}>
+                <option value="">Sin comité</option>
+                {comites.map((comite) => (
+                  <option key={comite.id} value={comite.id}>{comite.nombre}</option>
+                ))}
+              </Selector>
+            </Campo>
+            <Campo etiqueta="Responsable">
+              <Selector value={tarea.responsableId} onChange={(evento) => setTarea({ ...tarea, responsableId: evento.target.value })}>
+                <option value="">Sin asignar</option>
+                {perfiles.map((perfil) => (
+                  <option key={perfil.id} value={perfil.id}>{perfil.nombreCompleto}</option>
+                ))}
+              </Selector>
+            </Campo>
+            <Campo etiqueta="Prioridad">
+              <Selector value={tarea.prioridad} onChange={(evento) => setTarea({ ...tarea, prioridad: evento.target.value })}>
+                <option value="baja">Baja</option>
+                <option value="media">Media</option>
+                <option value="alta">Alta</option>
+                <option value="urgente">Urgente</option>
+              </Selector>
+            </Campo>
+            <Campo etiqueta="Fecha límite">
+              <Entrada type="date" value={tarea.fechaLimite} onChange={(evento) => setTarea({ ...tarea, fechaLimite: evento.target.value })} />
+            </Campo>
+          </div>
+          <div className="flex flex-col-reverse gap-2 border-t border-foreground-950/10 pt-4 sm:flex-row sm:justify-end">
+            <BotonSecundario type="button" onClick={() => setAcuerdoATarea(null)} disabled={creandoTarea}>Cancelar</BotonSecundario>
+            <BotonPrimario type="button" onClick={() => void crearTarea()} disabled={creandoTarea} icono="ri-todo-line">
+              {creandoTarea ? 'Creando…' : 'Crear tarea'}
+            </BotonPrimario>
+          </div>
+        </div>
+      </Modal>
+
+      <Confirmacion
+        abierto={paraEliminar !== null}
+        titulo="Eliminar acuerdo"
+        mensaje="¿Confirmás que querés eliminar este acuerdo de la sesión?"
+        cargando={eliminando}
+        onConfirmar={() => void confirmarEliminar()}
+        onCancelar={() => setParaEliminar(null)}
+      />
+    </div>
+  );
+}

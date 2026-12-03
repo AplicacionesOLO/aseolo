@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { formatFechaLarga } from '@/lib/format';
+import { useAuth } from '@/hooks/useAuth';
+import { listarComites, listarPerfilesAdmin, type ComiteFila, type PerfilAdmin } from '@/services/adminOrganizacionService';
+import {
+  actualizarEstadoSesion,
+  obtenerSesionDetalle,
+  type EstadoSesion,
+  type SesionDetalle,
+} from '@/services/adminSesionesService';
+import { AvisoError, Cargando, EtiquetaEstado, Pestanas } from '@/pages/admin/components/ui';
+import AgendaPanel from '@/pages/admin/sesiones/components/AgendaPanel';
+import AsistentesPanel from '@/pages/admin/sesiones/components/AsistentesPanel';
+import MinutaPanel from '@/pages/admin/sesiones/components/MinutaPanel';
+import AcuerdosPanel from '@/pages/admin/sesiones/components/AcuerdosPanel';
+
+const opciones = [
+  { id: 'agenda', etiqueta: 'Agenda', icono: 'ri-list-ordered' },
+  { id: 'asistencia', etiqueta: 'Asistencia', icono: 'ri-team-line' },
+  { id: 'minuta', etiqueta: 'Minuta', icono: 'ri-book-open-line' },
+  { id: 'acuerdos', etiqueta: 'Acuerdos', icono: 'ri-file-text-line' },
+];
+
+const flujo: EstadoSesion[] = ['programada', 'en_curso', 'cerrada', 'aprobada'];
+
+const etiquetaFlujo: Record<EstadoSesion, string> = {
+  programada: 'Iniciar sesión',
+  en_curso: 'Cerrar sesión',
+  cerrada: 'Aprobar sesión',
+  aprobada: 'Aprobada',
+};
+
+export default function AdminSesionDetalle() {
+  const { id = '' } = useParams();
+  const { perfil } = useAuth();
+  const [detalle, setDetalle] = useState<SesionDetalle | null>(null);
+  const [perfiles, setPerfiles] = useState<PerfilAdmin[]>([]);
+  const [comites, setComites] = useState<ComiteFila[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+  const [pestana, setPestana] = useState('agenda');
+  const [cambiandoEstado, setCambiandoEstado] = useState(false);
+
+  const cargar = useCallback(async () => {
+    if (!id) return;
+    try {
+      const [detalleSesion, listaPerfiles, listaComites] = await Promise.all([
+        obtenerSesionDetalle(id),
+        listarPerfilesAdmin(),
+        listarComites(),
+      ]);
+      setDetalle(detalleSesion);
+      setPerfiles(listaPerfiles);
+      setComites(listaComites);
+      setError('');
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setError('No pudimos cargar la sesión. Revisá tu conexión e intentá de nuevo.');
+    }
+  }, [id]);
+
+  useEffect(() => {
+    let vigente = true;
+    (async () => {
+      setCargando(true);
+      await cargar();
+      if (vigente) setCargando(false);
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, [cargar]);
+
+  const refrescar = useCallback(async () => {
+    await cargar();
+  }, [cargar]);
+
+  const avanzar = async () => {
+    if (!detalle) return;
+    const indice = flujo.indexOf(detalle.sesion.estado);
+    if (indice >= flujo.length - 1) return;
+    setCambiandoEstado(true);
+    try {
+      await actualizarEstadoSesion(detalle.sesion.id, flujo[indice + 1]);
+      await cargar();
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setError('No pudimos actualizar el estado de la sesión.');
+    } finally {
+      setCambiandoEstado(false);
+    }
+  };
+
+  if (cargando) return <Cargando texto="Abriendo la sesión…" />;
+
+  if (error) return <AvisoError mensaje={error} />;
+
+  if (!detalle) {
+    return (
+      <div className="rounded-card border border-foreground-950/10 bg-background-50 p-8 text-center">
+        <i className="ri-calendar-close-line text-3xl text-foreground-400" aria-hidden="true" />
+        <h1 className="mt-3 font-heading text-xl font-bold text-foreground-950">Sesión no encontrada</h1>
+        <p className="mt-1 text-sm text-foreground-600">Es posible que se haya eliminado o que el enlace no sea correcto.</p>
+        <Link to="/admin/sesiones" className="mt-4 inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full bg-primary-600 px-4 py-2 text-sm font-bold text-background-50">
+          <i className="ri-arrow-left-line text-base" aria-hidden="true" />
+          Volver a sesiones
+        </Link>
+      </div>
+    );
+  }
+
+  const { sesion } = detalle;
+  const indice = flujo.indexOf(sesion.estado);
+  const puedeAvanzar = indice < flujo.length - 1;
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-card border border-foreground-950/10 bg-foreground-950 p-5 text-background-50 md:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <Link to="/admin/sesiones" className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-background-50/60 transition-colors hover:text-accent-300">
+              <i className="ri-arrow-left-line text-sm" aria-hidden="true" />
+              Sesiones y minutas
+            </Link>
+            <h1 className="mt-2 font-heading text-2xl font-extrabold leading-tight md:text-3xl">{sesion.titulo}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-background-50/70">
+              <EtiquetaEstado estado={sesion.estado} />
+              <span>{sesion.tipo === 'asamblea' ? 'Asamblea' : sesion.tipo === 'comite' ? 'Comité' : 'Junta directiva'}</span>
+              <span>·</span>
+              <span className="flex items-center gap-1"><i className="ri-calendar-line text-sm" aria-hidden="true" />{formatFechaLarga(sesion.fecha)}</span>
+              {sesion.horaInicio ? <span className="flex items-center gap-1"><i className="ri-time-line text-sm" aria-hidden="true" />{sesion.horaInicio.slice(0, 5)}</span> : null}
+              {sesion.lugar ? <span className="flex items-center gap-1"><i className="ri-map-pin-line text-sm" aria-hidden="true" />{sesion.lugar}</span> : null}
+            </div>
+          </div>
+          {puedeAvanzar ? (
+            <button
+              type="button"
+              onClick={() => void avanzar()}
+              disabled={cambiandoEstado}
+              className="flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-accent-400 px-4 py-2.5 text-xs font-bold text-foreground-950 transition-colors hover:bg-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <i className={cambiandoEstado ? 'ri-loader-4-line animate-spin text-sm' : 'ri-arrow-right-circle-line text-sm'} aria-hidden="true" />
+              {etiquetaFlujo[sesion.estado]}
+            </button>
+          ) : (
+            <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-background-50/10 px-3 py-2 text-xs font-bold text-background-50/70">
+              <i className="ri-checkbox-circle-line text-sm" aria-hidden="true" />
+              Ciclo completado
+            </span>
+          )}
+        </div>
+        {sesion.resumen ? <p className="mt-3 max-w-3xl text-sm leading-relaxed text-background-50/70">{sesion.resumen}</p> : null}
+        {sesion.enlaceVirtual ? (
+          <a href={sesion.enlaceVirtual} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-background-50/10 px-3 py-1.5 text-xs font-semibold text-background-50/80 hover:bg-background-50/20">
+            <i className="ri-vidicon-line text-sm" aria-hidden="true" />
+            Enlace virtual
+          </a>
+        ) : null}
+      </div>
+
+      <Pestanas
+        opciones={opciones.map((opcion) => ({
+          ...opcion,
+          contador:
+            opcion.id === 'agenda' ? detalle.puntos.length : opcion.id === 'asistencia' ? detalle.asistentes.length : opcion.id === 'acuerdos' ? detalle.acuerdos.length : undefined,
+        }))}
+        activa={pestana}
+        onCambiar={setPestana}
+      />
+
+      {pestana === 'agenda' ? <AgendaPanel sesionId={sesion.id} puntos={detalle.puntos} onRefresh={refrescar} /> : null}
+      {pestana === 'asistencia' ? (
+        <AsistentesPanel sesionId={sesion.id} asistentes={detalle.asistentes} perfiles={perfiles} quorumRequerido={sesion.quorumRequerido} onRefresh={refrescar} />
+      ) : null}
+      {pestana === 'minuta' ? <MinutaPanel sesionId={sesion.id} minuta={detalle.minuta} perfilId={perfil?.id ?? null} onRefresh={refrescar} /> : null}
+      {pestana === 'acuerdos' ? (
+        <AcuerdosPanel sesionId={sesion.id} acuerdos={detalle.acuerdos} puntos={detalle.puntos} comites={comites} perfiles={perfiles} onRefresh={refrescar} />
+      ) : null}
+    </div>
+  );
+}
