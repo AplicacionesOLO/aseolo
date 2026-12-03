@@ -126,6 +126,14 @@ export default function SiteFooter() {
                   Ingresar al área de asociados
                 </Link>
               </li>
+              <li>
+                <Link
+                  to="/seguros"
+                  className="cursor-pointer text-sm font-medium text-foreground-700 transition-colors hover:text-primary-700"
+                >
+                  Seguros y bienestar
+                </Link>
+              </li>
               {enlacesInstitucionales.slice(0, 3).map((enlace) => (
                 <li key={enlace.etiqueta}>
                   <a

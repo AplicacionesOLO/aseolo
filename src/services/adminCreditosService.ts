@@ -31,6 +31,8 @@ export interface SolicitudAdmin {
   estado: EstadoSolicitud;
   aprobacionesRequeridas: number;
   aprobacionesCompletadas: number;
+  votosJunta: number;
+  votosJuntaRequeridos: number;
   comentarioDecision: string;
   creadaEn: string;
   resueltoEn: string | null;
@@ -114,7 +116,7 @@ export async function listarSolicitudesAdmin(): Promise<SolicitudAdmin[]> {
   const ids = filas.map((fila) => texto(fila.id));
   const perfilIds = Array.from(new Set(filas.map((fila) => texto(fila.perfil_id)).filter(Boolean)));
 
-  const [tipos, perfiles, aprobaciones] = await Promise.all([
+  const [tipos, perfiles, aprobaciones, votos] = await Promise.all([
     listarTiposCreditoAdmin(),
     perfilIds.length
       ? supabase.from('perfiles').select('id, nombre_completo, email').in('id', perfilIds)
@@ -122,7 +124,16 @@ export async function listarSolicitudesAdmin(): Promise<SolicitudAdmin[]> {
     ids.length
       ? supabase.from('aprobaciones').select('*').in('solicitud_id', ids).order('orden', { ascending: true })
       : Promise.resolve({ data: [] as Fila[] }),
+    ids.length
+      ? supabase.from('votos_credito').select('solicitud_id').in('solicitud_id', ids)
+      : Promise.resolve({ data: [] as Fila[] }),
   ]);
+
+  const conteoVotos = new Map<string, number>();
+  ((votos.data ?? []) as Fila[]).forEach((fila) => {
+    const solicitudId = texto(fila.solicitud_id);
+    conteoVotos.set(solicitudId, (conteoVotos.get(solicitudId) ?? 0) + 1);
+  });
 
   const nombreTipo = new Map(tipos.map((tipo) => [tipo.id, tipo.nombre]));
   const datosPerfil = new Map(
@@ -151,6 +162,8 @@ export async function listarSolicitudesAdmin(): Promise<SolicitudAdmin[]> {
   return filas.map((fila) => {
     const id = texto(fila.id);
     const perfil = datosPerfil.get(texto(fila.perfil_id));
+    const cadena = aprobacionesPorSolicitud.get(id) ?? [];
+    const aprobadasCadena = cadena.filter((nivel) => nivel.estado === 'aprobada').length;
     return {
       id,
       codigo: texto(fila.codigo),
@@ -165,14 +178,47 @@ export async function listarSolicitudesAdmin(): Promise<SolicitudAdmin[]> {
       cuotaEstimada: aNumero(fila.cuota_estimada),
       proposito: texto(fila.proposito),
       estado: estadoSolicitud(fila.estado),
-      aprobacionesRequeridas: aNumero(fila.aprobaciones_requeridas, 1),
-      aprobacionesCompletadas: aNumero(fila.aprobaciones_completadas),
+      aprobacionesRequeridas: cadena.length > 0 ? cadena.length : aNumero(fila.aprobaciones_requeridas, 3),
+      aprobacionesCompletadas: cadena.length > 0 ? aprobadasCadena : aNumero(fila.aprobaciones_completadas),
+      votosJunta: conteoVotos.get(id) ?? 0,
+      votosJuntaRequeridos: 3,
       comentarioDecision: texto(fila.comentario_decision),
       creadaEn: texto(fila.created_at),
       resueltoEn: (fila.resuelto_en as string | null) ?? null,
-      aprobaciones: aprobacionesPorSolicitud.get(id) ?? [],
+      aprobaciones: cadena,
     };
   });
+}
+
+export const NIVELES_CADENA: Array<{ orden: number; rol: 'tesoreria' | 'secretaria' | 'junta_directiva' }> = [
+  { orden: 1, rol: 'tesoreria' },
+  { orden: 2, rol: 'secretaria' },
+  { orden: 3, rol: 'junta_directiva' },
+];
+
+export async function asegurarCadenaAprobaciones(solicitudId: string): Promise<void> {
+  const { data, error } = await supabase.from('aprobaciones').select('orden').eq('solicitud_id', solicitudId);
+  if (error) throw new Error(error.message);
+
+  const existentes = new Set(((data ?? []) as Fila[]).map((fila) => aNumero(fila.orden)));
+  const faltantes = NIVELES_CADENA.filter((nivel) => !existentes.has(nivel.orden));
+  if (faltantes.length === 0) return;
+
+  const { error: errorInsercion } = await supabase.from('aprobaciones').insert(
+    faltantes.map((nivel) => ({
+      solicitud_id: solicitudId,
+      orden: nivel.orden,
+      rol_requerido: nivel.rol,
+      estado: 'pendiente',
+    })),
+  );
+  if (errorInsercion) throw new Error(errorInsercion.message);
+
+  const { error: errorSolicitud } = await supabase
+    .from('solicitudes_credito')
+    .update({ aprobaciones_requeridas: NIVELES_CADENA.length })
+    .eq('id', solicitudId);
+  if (errorSolicitud) throw new Error(errorSolicitud.message);
 }
 
 export async function decidirAprobacion(
@@ -180,14 +226,46 @@ export async function decidirAprobacion(
   aprobacionId: string,
   estado: 'aprobada' | 'rechazada',
   comentario: string,
-  perfilId: string,
+  perfilId: string | null,
+  actorEmail: string | null = null,
 ): Promise<void> {
+  const aprobadorId = perfilId && perfilId.trim() !== '' ? perfilId : null;
+  const correo = actorEmail && actorEmail.trim() !== '' ? actorEmail.trim() : null;
+
+  const { data: filaAprobacion, error: errorFila } = await supabase
+    .from('aprobaciones')
+    .select('id, rol_requerido')
+    .eq('id', aprobacionId)
+    .maybeSingle();
+
+  if (errorFila) throw new Error(errorFila.message);
+
+  const rolNivel = texto((filaAprobacion as Fila | null)?.rol_requerido);
+  if (estado === 'aprobada' && rolNivel === 'junta_directiva') {
+    const { data: votosJunta } = await supabase
+      .from('votos_credito')
+      .select('id, cargo, decision')
+      .eq('solicitud_id', solicitudId);
+
+    const listaVotos = (votosJunta ?? []) as Fila[];
+    const votoPresidente = listaVotos.find((voto) => {
+      const cargo = texto(voto.cargo).toLowerCase();
+      return cargo.includes('presidente') && !cargo.includes('vice');
+    });
+
+    if (listaVotos.length < 3 || !votoPresidente) {
+      throw new Error(
+        'El nivel de la junta directiva se cierra con la votación: se necesitan 3 votos registrados, incluido el del presidente.',
+      );
+    }
+  }
+
   const { error } = await supabase
     .from('aprobaciones')
     .update({
       estado,
       comentario: comentario.trim() || null,
-      aprobador_id: perfilId,
+      aprobador_id: aprobadorId,
       decidido_en: new Date().toISOString(),
     })
     .eq('id', aprobacionId);
@@ -237,7 +315,9 @@ export async function decidirAprobacion(
     valor_anterior: null,
     valor_nuevo: { estado },
     comentario: comentario.trim() || null,
-    actor_id: perfilId,
+    actor_id: aprobadorId,
+    actor_email: correo,
+    actor_rol: 'administrador',
   });
 }
 
@@ -245,8 +325,12 @@ export async function actualizarEstadoSolicitud(
   solicitudId: string,
   estado: EstadoSolicitud,
   comentario: string,
-  perfilId: string,
+  perfilId: string | null,
+  actorEmail: string | null = null,
 ): Promise<void> {
+  const aprobadorId = perfilId && perfilId.trim() !== '' ? perfilId : null;
+  const correo = actorEmail && actorEmail.trim() !== '' ? actorEmail.trim() : null;
+
   const { error } = await supabase
     .from('solicitudes_credito')
     .update({
@@ -266,13 +350,37 @@ export async function actualizarEstadoSolicitud(
     valor_anterior: null,
     valor_nuevo: { estado },
     comentario: comentario.trim() || null,
-    actor_id: perfilId,
+    actor_id: aprobadorId,
+    actor_email: correo,
+    actor_rol: 'administrador',
   });
 }
 
-export async function listarBitacora(entidadId?: string): Promise<BitacoraFila[]> {
-  let consulta = supabase.from('bitacora_auditoria').select('*').order('created_at', { ascending: false }).limit(60);
+export async function listarBitacora(entidadId?: string, limite = 60): Promise<BitacoraFila[]> {
+  let consulta = supabase.from('bitacora_auditoria').select('*').order('created_at', { ascending: false }).limit(limite);
   if (entidadId) consulta = consulta.eq('entidad_id', entidadId);
+
+  const { data, error } = await consulta;
+  if (error) throw new Error(error.message);
+
+  return ((data ?? []) as Fila[]).map((fila) => ({
+    id: texto(fila.id),
+    entidadTipo: texto(fila.entidad_tipo),
+    entidadId: texto(fila.entidad_id),
+    accion: texto(fila.accion),
+    campo: texto(fila.campo),
+    valorAnterior: valorTexto(fila.valor_anterior),
+    valorNuevo: valorTexto(fila.valor_nuevo),
+    comentario: texto(fila.comentario),
+    actorEmail: texto(fila.actor_email),
+    creadoEn: texto(fila.created_at),
+  }));
+}
+
+export async function listarBitacoraPeriodo(desde: string, hasta: string): Promise<BitacoraFila[]> {
+  let consulta = supabase.from('bitacora_auditoria').select('*').order('created_at', { ascending: false }).limit(1000);
+  if (desde) consulta = consulta.gte('created_at', `${desde}T00:00:00`);
+  if (hasta) consulta = consulta.lte('created_at', `${hasta}T23:59:59`);
 
   const { data, error } = await consulta;
   if (error) throw new Error(error.message);

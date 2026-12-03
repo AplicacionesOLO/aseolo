@@ -10,15 +10,27 @@ import {
   type SolicitudAdmin,
 } from '@/services/adminCreditosService';
 import { AreaTexto, AvisoError, BotonSecundario, Campo, EtiquetaEstado, Selector } from '@/pages/admin/components/ui';
+import VotacionJunta from '@/pages/admin/creditos/components/VotacionJunta';
+
+const ETIQUETAS_ROL: Record<string, string> = {
+  tesoreria: 'Tesorería',
+  secretaria: 'Secretaría',
+  junta_directiva: 'Junta directiva',
+  administrador: 'Administración',
+};
 
 export default function CreditoDetalle({
   solicitud,
   perfilId,
+  actorEmail,
+  esAdministrador = false,
   onClose,
   onActualizado,
 }: {
   solicitud: SolicitudAdmin | null;
   perfilId: string | null;
+  actorEmail?: string;
+  esAdministrador?: boolean;
   onClose: () => void;
   onActualizado: () => Promise<void>;
 }) {
@@ -27,6 +39,8 @@ export default function CreditoDetalle({
   const [estadoManual, setEstadoManual] = useState<EstadoSolicitud>('pendiente');
   const [procesando, setProcesando] = useState('');
   const [error, setError] = useState('');
+
+  const identificadorAprobador = perfilId && perfilId.trim() !== '' ? perfilId : null;
 
   useEffect(() => {
     if (!solicitud) return;
@@ -48,16 +62,20 @@ export default function CreditoDetalle({
 
   const decidir = async (aprobacionId: string, estado: 'aprobada' | 'rechazada') => {
     if (!solicitud) return;
+    if (!identificadorAprobador) {
+      setError('Tu sesión no está vinculada a un perfil del panel. Cerrá sesión y volvé a entrar.');
+      return;
+    }
     setProcesando(aprobacionId);
     setError('');
     try {
-      await decidirAprobacion(solicitud.id, aprobacionId, estado, comentario, perfilId ?? '');
+      await decidirAprobacion(solicitud.id, aprobacionId, estado, comentario, identificadorAprobador, actorEmail ?? null);
       setComentario('');
       await onActualizado();
       setBitacora(await listarBitacora(solicitud.id));
     } catch (errorCapturado) {
       console.error(errorCapturado);
-      setError('No pudimos registrar la decisión.');
+      setError(errorCapturado instanceof Error ? errorCapturado.message : 'No pudimos registrar la decisión.');
     } finally {
       setProcesando('');
     }
@@ -65,16 +83,20 @@ export default function CreditoDetalle({
 
   const cambiarEstado = async () => {
     if (!solicitud) return;
+    if (!identificadorAprobador) {
+      setError('Tu sesión no está vinculada a un perfil del panel. Cerrá sesión y volvé a entrar.');
+      return;
+    }
     setProcesando('estado');
     setError('');
     try {
-      await actualizarEstadoSolicitud(solicitud.id, estadoManual, comentario, perfilId ?? '');
+      await actualizarEstadoSolicitud(solicitud.id, estadoManual, comentario, identificadorAprobador, actorEmail ?? null);
       setComentario('');
       await onActualizado();
       setBitacora(await listarBitacora(solicitud.id));
     } catch (errorCapturado) {
       console.error(errorCapturado);
-      setError('No pudimos actualizar el estado de la solicitud.');
+      setError(errorCapturado instanceof Error ? errorCapturado.message : 'No pudimos actualizar el estado de la solicitud.');
     } finally {
       setProcesando('');
     }
@@ -114,6 +136,9 @@ export default function CreditoDetalle({
             <span className="rounded-full bg-background-100 px-2.5 py-0.5 text-[10px] font-bold text-foreground-600">
               {solicitud.aprobacionesCompletadas} de {solicitud.aprobacionesRequeridas} aprobaciones
             </span>
+            <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-[10px] font-bold text-primary-800">
+              {solicitud.votosJunta} de {solicitud.votosJuntaRequeridos} votos de junta
+            </span>
           </div>
 
           {solicitud.proposito ? (
@@ -136,8 +161,11 @@ export default function CreditoDetalle({
                         {aprobacion.orden}
                       </span>
                       <div>
-                        <p className="text-xs font-bold text-foreground-900">Nivel {aprobacion.orden} · {aprobacion.rolRequerido}</p>
-                        <p className="text-[11px] text-foreground-500">{aprobacion.comentario || 'Sin comentario'}</p>
+                        <p className="text-xs font-bold text-foreground-900">Nivel {aprobacion.orden} · {ETIQUETAS_ROL[aprobacion.rolRequerido] ?? aprobacion.rolRequerido}</p>
+                        <p className="text-[11px] text-foreground-500">
+                          {aprobacion.comentario || 'Sin comentario'}
+                          {aprobacion.decididoEn ? ` · ${formatFechaLarga(aprobacion.decididoEn)}` : ''}
+                        </p>
                       </div>
                     </div>
                     {aprobacion.estado === 'pendiente' && !decisionTomada ? (
@@ -159,6 +187,14 @@ export default function CreditoDetalle({
               )}
             </div>
           </div>
+
+          <VotacionJunta
+            solicitudId={solicitud.id}
+            perfilId={perfilId}
+            actorEmail={actorEmail ?? ''}
+            esAdministrador={esAdministrador}
+            onActualizado={onActualizado}
+          />
 
           <Campo etiqueta="Comentario de la decisión" ayuda="Se guarda en la bitácora de auditoría.">
             <AreaTexto rows={2} value={comentario} onChange={(evento) => setComentario(evento.target.value)} placeholder="Motivo de la aprobación o rechazo…" />

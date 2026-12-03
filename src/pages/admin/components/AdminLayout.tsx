@@ -28,7 +28,8 @@ const grupos: Array<{ titulo: string; enlaces: EnlaceAdmin[] }> = [
   {
     titulo: 'Gobernanza',
     enlaces: [
-      { ruta: '/admin/sesiones', etiqueta: 'Sesiones y minutas', icono: 'ri-calendar-event-line', descripcion: 'Agenda y acuerdos' },
+      { ruta: '/admin/minutas', etiqueta: 'Minutas', icono: 'ri-book-open-line', descripcion: 'Actas de junta' },
+      { ruta: '/admin/sesiones', etiqueta: 'Sesiones', icono: 'ri-calendar-event-line', descripcion: 'Agenda y acuerdos' },
       { ruta: '/admin/tareas', etiqueta: 'Tareas', icono: 'ri-layout-column-line', descripcion: 'Backlog del equipo' },
     ],
   },
@@ -36,6 +37,7 @@ const grupos: Array<{ titulo: string; enlaces: EnlaceAdmin[] }> = [
     titulo: 'Operación',
     enlaces: [
       { ruta: '/admin/creditos', etiqueta: 'Créditos', icono: 'ri-wallet-3-line', descripcion: 'Bandeja y aprobaciones' },
+      { ruta: '/admin/tienda', etiqueta: 'Tienda y puntos', icono: 'ri-store-3-line', descripcion: 'Catálogo y canjes' },
       { ruta: '/admin/configuracion', etiqueta: 'Configuración', icono: 'ri-settings-4-line', descripcion: 'Usuarios, roles y reglas' },
     ],
   },

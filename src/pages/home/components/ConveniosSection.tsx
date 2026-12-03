@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Modal from '@/components/base/Modal';
 import Reveal from '@/components/base/Reveal';
 import { useContenidoPublico, type ConvenioVista } from '@/hooks/useContenidoPublico';
@@ -15,7 +16,7 @@ const colores = [
 ];
 
 export default function ConveniosSection() {
-  const { convenios } = useContenidoPublico();
+  const { convenios, cargando } = useContenidoPublico();
   const [seleccionado, setSeleccionado] = useState<Convenio | null>(null);
   const [categoria, setCategoria] = useState('Todos');
   const [busqueda, setBusqueda] = useState('');
@@ -56,22 +57,31 @@ export default function ConveniosSection() {
             </p>
           </div>
 
-          <div className="relative w-full lg:w-72">
-            <label htmlFor="buscar-convenio" className="sr-only">
-              Buscar convenio
-            </label>
-            <i
-              className="ri-search-line pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base text-foreground-400"
-              aria-hidden="true"
-            />
-            <input
-              id="buscar-convenio"
-              type="search"
-              value={busqueda}
-              onChange={(evento) => setBusqueda(evento.target.value)}
-              placeholder="Buscar comercio..."
-              className="w-full box-border rounded-full border-2 border-foreground-950/10 bg-background-100 py-2.5 pl-11 pr-4 text-sm text-foreground-900 outline-none transition-colors placeholder:text-foreground-400 focus:border-primary-500 focus:bg-background-50"
-            />
+          <div className="flex w-full flex-col gap-2 lg:w-80">
+            <div className="relative w-full">
+              <label htmlFor="buscar-convenio" className="sr-only">
+                Buscar convenio
+              </label>
+              <i
+                className="ri-search-line pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base text-foreground-400"
+                aria-hidden="true"
+              />
+              <input
+                id="buscar-convenio"
+                type="search"
+                value={busqueda}
+                onChange={(evento) => setBusqueda(evento.target.value)}
+                placeholder="Buscar comercio..."
+                className="w-full box-border rounded-full border-2 border-foreground-950/10 bg-background-100 py-2.5 pl-11 pr-4 text-sm text-foreground-900 outline-none transition-colors placeholder:text-foreground-400 focus:border-primary-500 focus:bg-background-50"
+              />
+            </div>
+            <Link
+              to="/tienda"
+              className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-secondary-500 bg-secondary-500 px-4 py-2.5 text-sm font-bold text-background-50 transition-colors hover:border-secondary-600 hover:bg-secondary-600"
+            >
+              <i className="ri-trophy-line text-base" aria-hidden="true" />
+              Canjear con puntos
+            </Link>
           </div>
         </div>
 
@@ -97,6 +107,15 @@ export default function ConveniosSection() {
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {cargando
+            ? [0, 1, 2, 3, 4, 5].map((marca) => (
+                <div
+                  key={`carga-${marca}`}
+                  className="h-56 animate-pulse rounded-card border border-foreground-950/5 bg-background-100"
+                  aria-hidden="true"
+                />
+              ))
+            : null}
           {visibles.map((convenio, indice) => (
             <Reveal key={convenio.id} delay={indice * 60} className="h-full">
               <article className="group relative flex h-full flex-col overflow-hidden rounded-card border border-foreground-950/5 bg-background-100 p-5 transition-all duration-300 hover:-translate-y-1.5 hover:bg-background-50 hover:shadow-lift">
@@ -143,7 +162,7 @@ export default function ConveniosSection() {
           ))}
         </div>
 
-        {visibles.length === 0 ? (
+        {!cargando && visibles.length === 0 ? (
           <div className="mt-6 flex flex-col items-center justify-center rounded-card border-2 border-dashed border-foreground-950/10 bg-background-100 px-6 py-14 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-background-200 text-foreground-500">
               <i className="ri-search-eye-line text-2xl" aria-hidden="true" />

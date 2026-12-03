@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import {
   beneficios as beneficiosMock,
   cifrasInstitucionales,
-  convenios as conveniosMock,
   datosContacto,
   noticias as noticiasMock,
 } from '@/mocks/home';
@@ -109,19 +108,7 @@ const beneficiosRespaldo: BeneficioVista[] = beneficiosMock.map((item) => ({
   vigenciaHasta: null,
 }));
 
-const conveniosRespaldo: ConvenioVista[] = conveniosMock.map((item) => ({
-  id: item.id,
-  comercio: item.comercio,
-  descripcion: item.detalle,
-  descuento: item.descuento,
-  condiciones: item.condiciones,
-  categoria: item.categoria,
-  contactoNombre: null,
-  contactoTelefono: null,
-  vigenciaHasta: null,
-  vigenciaTexto: item.vigencia.replace('Vence el ', 'Hasta el '),
-  logoUrl: null,
-}));
+const conveniosRespaldo: ConvenioVista[] = [];
 
 const noticiasRespaldo: NoticiaVista[] = noticiasMock.map((item) => ({
   id: item.id,

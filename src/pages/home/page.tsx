@@ -2,10 +2,10 @@ import SiteHeader from '@/pages/home/components/SiteHeader';
 import Hero from '@/pages/home/components/Hero';
 import CifrasBand from '@/pages/home/components/CifrasBand';
 import BeneficiosSection from '@/pages/home/components/BeneficiosSection';
+import SegurosSection from '@/pages/home/components/SegurosSection';
 import SimuladorSection from '@/pages/home/components/SimuladorSection';
 import ConveniosSection from '@/pages/home/components/ConveniosSection';
 import NoticiasSection from '@/pages/home/components/NoticiasSection';
-import TestimoniosSection from '@/pages/home/components/TestimoniosSection';
 import ContactoSection from '@/pages/home/components/ContactoSection';
 import SiteFooter from '@/pages/home/components/SiteFooter';
 
@@ -17,10 +17,10 @@ export default function Home() {
         <Hero />
         <CifrasBand />
         <BeneficiosSection />
+        <SegurosSection />
         <SimuladorSection />
         <ConveniosSection />
         <NoticiasSection />
-        <TestimoniosSection />
         <ContactoSection />
       </main>
       <SiteFooter />

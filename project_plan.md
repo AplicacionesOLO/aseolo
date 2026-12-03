@@ -22,23 +22,27 @@ El frontend se construye en Readdy y el desarrollo continúa después en Claude 
 - `/noticias` — Listado con categorías y fecha
 - `/noticias/:slug` — Detalle de noticia
 - `/contacto` — Formulario + datos de la asociación y horario
+- `/tienda` — Tienda pública de productos y servicios de los convenios (catálogo filtrable)
+- `/seguros` — Comunicado de seguros colectivos (Gastos Médicos, Vida, asistencias y Plan Dental) con coberturas, límites y avisos
 - `/acceso` — Inicio de sesión de asociados
 
 ### Área de asociados
 - `/mi/perfil` — Datos personales y de contacto
 - `/mi/beneficios` — Beneficios y convenios vigentes
+- `/mi/tienda` — Puntos, nivel, insignias, ruleta diaria, sorteo y mis canjes
 - `/mi/calculadora` — Simulador de crédito y conversión a solicitud
 - `/mi/solicitudes` — Mis solicitudes y su estado
 - `/mi/solicitudes/:id` — Detalle con bitácora visible para el asociado
 
 ### Panel administrativo
 - `/admin` — Tablero general
-- `/admin/contenido` — Beneficios, convenios, noticias, categorías, datos de contacto
+- `/admin/contenido` — Beneficios, convenios, seguros, noticias, categorías, datos de contacto
 - `/admin/mensajes` — Bandeja de contacto (nuevo / en proceso / resuelto)
 - `/admin/sesiones` — Listado e historial con búsqueda
 - `/admin/sesiones/:id` — Sesión: agenda ordenable, asistentes, quórum, minuta en vivo, votaciones
 - `/admin/tareas` — Kanban y vista de lista
 - `/admin/creditos` — Bandeja de solicitudes y detalle con aprobaciones y auditoría
+- `/admin/tienda` — Catálogo de productos por convenio y aprobación de canjes
 - `/admin/configuracion` — Usuarios y roles, comités, tipos de crédito y parámetros de reglas
 
 ## 2.1 Roles del sistema
@@ -64,10 +68,18 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 - [x] Panel administrativo completo (contenido, mensajes, sesiones, tareas, créditos, configuración)
 - [x] Portada conectada a la base de datos (beneficios, convenios, noticias, contacto y cifras)
 - [x] Sección pública de junta directiva editable desde el panel
+- [x] Página pública de seguros (`/seguros`) con planes y coberturas editables desde **Contenido → Seguros**
 - [x] Aprobación de créditos con la junta directiva: mínimo 3 votos a favor, voto obligatorio del Presidente y confirmación con los últimos 4 dígitos de la cédula de cada miembro
+- [x] Cadena de aprobación de tres niveles (Tesorería, Secretaría, Junta directiva) visible en la bandeja y en el detalle, con contadores sincronizados
+- [x] Bitácora de auditoría de créditos con filtro por rango de fechas y exportación a CSV
 - [x] Análisis asistido por IA (minutas y solicitudes de crédito) mediante Edge Function `analisis-ia`
+- [x] Tienda pública con catálogo de productos y servicios por convenio
+- [x] Programa de puntos: bono de bienvenida, ruleta diaria, puntos por visitar convenios
+- [x] Niveles (Semilla, Brote, Cosecha, Embajador) e insignias por logros
+- [x] Canjes con descuento de puntos y aprobación desde el panel administrativo, con devolución automática al rechazar
+- [x] Boletos de sorteo mensual por canjes aprobados
+- [ ] Reemplazo de las cédulas de ejemplo de la junta directiva por las reales (la validación de votos ya está activa)
 - [ ] Cuentas de acceso para el resto del equipo (se crean en Supabase Auth y se enlazan por correo)
-- [ ] Carga de las cédulas de la junta directiva para habilitar la validación de votos
 - [ ] Portada del sitio público
 - [ ] Listados y detalles de beneficios, convenios y noticias
 - [ ] Formulario de contacto conectado a la bandeja administrativa
@@ -76,7 +88,7 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 - [ ] Panel de contenido con estados borrador/publicado
 - [ ] Módulo de sesiones, minutas y votaciones
 - [ ] Backlog con Kanban y arrastrar y soltar
-- [ ] Bandeja de créditos con aprobaciones en cadena
+- [x] Bandeja de créditos con aprobaciones en cadena
 - [ ] Análisis asistido por IA (minutas, estados financieros, solicitudes)
 
 ## 4. Modelo de datos (resumen)
@@ -90,6 +102,8 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 | `beneficios` | Catálogo de beneficios con estado de publicación y vigencia |
 | `convenios` | Comercios aliados con descuento, condiciones, vigencia y logo |
 | `noticias` | Noticias con imagen destacada, autor y fecha de publicación |
+| `seguros_planes` | Planes de seguros colectivos (Gastos Médicos, Vida, asistencias, Dental) con resumen, ícono, nota, orden y visibilidad |
+| `seguros_coberturas` | Coberturas de cada plan con etiqueta, detalle y orden |
 | `mensajes_contacto` | Bandeja de mensajes con estado y notas internas |
 | `configuracion_sitio` | Configuración clave/valor (contacto, redes, textos, coordenadas futuras) |
 | `sesiones` | Juntas, asambleas y comités con quórum y ciclo de estados |
@@ -104,6 +118,9 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 | `documentos` | Adjuntos por entidad (sin carga de archivos en esta etapa) |
 | `bitacora_auditoria` | Quién, cuándo y qué cambió |
 | `analisis_ia` | Análisis generados por IA sobre minutas, créditos o finanzas |
+| `productos_convenio` | Catálogo de productos y servicios de cada convenio, con precio referencial y costo en puntos |
+| `movimientos_puntos` | Historial de puntos por asociado (bono de bienvenida, ruleta, visitas, canjes y ajustes) |
+| `canjes` | Solicitudes de canje con código, estado (pendiente, aprobado, entregado, rechazado) y resolución |
 
 ## 5. Backend e integraciones
 
@@ -113,6 +130,30 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 - **IA (OpenAI)**: usada para resumir minutas, sugerir acuerdos y analizar solicitudes de crédito. Se ejecuta desde una Edge Function para que la clave nunca llegue al navegador.
 - **Sistema externo de ahorro y salario**: se accede solo a través de una capa de servicios (`financeService`) con adaptador mock marcado como dato de ejemplo.
 - **Pagos**: no aplica en esta fase.
+
+## 5.1 Programa de puntos y tienda de convenios
+
+**Acceso**: el catálogo es público (`/tienda`); el canje requiere sesión de asociado.
+
+**Cómo se ganan puntos**
+- Bono de bienvenida de 800 puntos, una sola vez por asociado.
+- Ruleta diaria: un giro por día con premios de 20, 30, 40, 50, 70 o 100 puntos.
+- Visita a convenio: 10 puntos por comercio por día (se registra desde la ficha del producto).
+
+**Niveles** (según puntos ganados acumulados): Semilla (0), Brote (500), Cosecha (1.500) y Embajador (3.000).
+
+**Insignias**: primer canje, cliente frecuente (5 canjes), explorador (3 comercios distintos), nivel Brote, constante (5 giros), curioso (3 visitas) y boleto de sorteo.
+
+**Canjes**: al solicitar se descuenta el saldo y el canje queda pendiente. La administración lo aprueba o lo rechaza; al rechazar, los puntos vuelven automáticamente. Cada canje aprobado acredita un boleto para el sorteo del mes.
+
+**Seguridad**: RLS permite a cada asociado ver solo sus movimientos y canjes; el catálogo se lee públicamente solo si el convenio está publicado y el producto activo; la administración gestiona catálogo y canjes.
+
+## 5.2 Seguros colectivos
+
+- **Página pública** `/seguros`: comunicado informativo, datos del intermediario y la aseguradora, vigencia de la póliza y el detalle de cada plan con sus coberturas.
+- **Edición**: pestaña **Seguros** en `/admin/contenido`. Permite crear, editar, ocultar o eliminar planes, administrar sus coberturas y actualizar los textos del comunicado (título, introducción, compromiso, aviso legal y firma).
+- **Textos del comunicado**: se guardan en `configuracion_sitio` con la clave `seguros`.
+- **Seguridad**: lectura pública solo de planes activos y sus coberturas; la administración requiere rol interno (`fn_es_interno()`).
 
 ## 6. Plan por fases
 

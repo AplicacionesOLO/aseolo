@@ -90,6 +90,28 @@ export default function SiteHeader() {
                 />
               </a>
             ))}
+            <Link
+              to="/seguros"
+              className="group relative flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-bold text-primary-800 transition-colors hover:text-primary-950"
+            >
+              <i className="ri-shield-check-line text-base" aria-hidden="true" />
+              Seguros
+              <span
+                className="absolute inset-x-3.5 -bottom-0.5 h-[3px] origin-left scale-x-0 rounded-full bg-primary-500 transition-transform duration-300 group-hover:scale-x-100"
+                aria-hidden="true"
+              />
+            </Link>
+            <Link
+              to="/tienda"
+              className="group relative flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-bold text-secondary-700 transition-colors hover:text-secondary-900"
+            >
+              <i className="ri-store-2-line text-base" aria-hidden="true" />
+              Tienda de puntos
+              <span
+                className="absolute inset-x-3.5 -bottom-0.5 h-[3px] origin-left scale-x-0 rounded-full bg-secondary-500 transition-transform duration-300 group-hover:scale-x-100"
+                aria-hidden="true"
+              />
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -133,6 +155,28 @@ export default function SiteHeader() {
                   <i className="ri-arrow-right-s-line text-base text-primary-600" aria-hidden="true" />
                 </a>
               ))}
+              <Link
+                to="/seguros"
+                onClick={() => setAbierto(false)}
+                className="flex cursor-pointer items-center justify-between border-b border-foreground-950/5 py-3 text-sm font-bold text-primary-800"
+              >
+                <span className="flex items-center gap-2">
+                  <i className="ri-shield-check-line text-base" aria-hidden="true" />
+                  Seguros y bienestar
+                </span>
+                <i className="ri-arrow-right-s-line text-base text-primary-500" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/tienda"
+                onClick={() => setAbierto(false)}
+                className="flex cursor-pointer items-center justify-between border-b border-foreground-950/5 py-3 text-sm font-bold text-secondary-700"
+              >
+                <span className="flex items-center gap-2">
+                  <i className="ri-store-2-line text-base" aria-hidden="true" />
+                  Tienda de puntos
+                </span>
+                <i className="ri-arrow-right-s-line text-base text-secondary-500" aria-hidden="true" />
+              </Link>
             </nav>
             <div className="mt-4 flex flex-col gap-2">
               <Link

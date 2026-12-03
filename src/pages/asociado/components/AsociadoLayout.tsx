@@ -9,6 +9,7 @@ const LOGO_ASEOLO =
 const secciones = [
   { ruta: '/mi/perfil', etiqueta: 'Mi perfil', icono: 'ri-user-3-line' },
   { ruta: '/mi/beneficios', etiqueta: 'Beneficios y convenios', icono: 'ri-gift-line' },
+  { ruta: '/mi/tienda', etiqueta: 'Mis puntos', icono: 'ri-trophy-line' },
   { ruta: '/mi/calculadora', etiqueta: 'Calculadora de crédito', icono: 'ri-calculator-line' },
   { ruta: '/mi/solicitudes', etiqueta: 'Mis solicitudes', icono: 'ri-file-list-3-line' },
 ];

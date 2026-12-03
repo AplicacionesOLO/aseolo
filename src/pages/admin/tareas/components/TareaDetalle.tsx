@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Modal from '@/components/base/Modal';
 import { formatFechaLarga } from '@/lib/format';
 import {
@@ -104,6 +105,22 @@ export default function TareaDetalle({
           </div>
 
           {tarea.descripcion ? <p className="whitespace-pre-line rounded-xl bg-background-100 p-4 text-sm leading-relaxed text-foreground-700">{tarea.descripcion}</p> : null}
+
+          {tarea.sesionOrigenId ? (
+            <Link
+              to={`/admin/minutas?sesion=${tarea.sesionOrigenId}`}
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-primary-200 bg-primary-50 px-3.5 py-2.5 text-xs font-bold text-primary-800 transition-colors hover:border-primary-400 hover:bg-primary-100"
+            >
+              <span className="flex items-center gap-2">
+                <i className="ri-book-open-line text-base" aria-hidden="true" />
+                Esta tarea nace de un acuerdo de Junta Directiva
+              </span>
+              <span className="flex items-center gap-1 whitespace-nowrap">
+                Ver minuta
+                <i className="ri-arrow-right-line text-sm" aria-hidden="true" />
+              </span>
+            </Link>
+          ) : null}
 
           {tarea.etiquetas.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">

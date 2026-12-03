@@ -271,6 +271,57 @@ export async function obtenerSesionDetalle(id: string): Promise<SesionDetalle | 
   };
 }
 
+export interface MinutaListado {
+  sesion: SesionFila;
+  version: number;
+  aprobada: boolean;
+  aprobadaEn: string | null;
+  extracto: string;
+  acuerdosTotal: number;
+  acuerdosConTarea: number;
+}
+
+/** Lista las minutas de las reuniones de Junta Directiva con su estado y avance de tareas. */
+export async function listarMinutasJunta(): Promise<MinutaListado[]> {
+  const sesiones = (await listarSesiones()).filter((fila) => fila.tipo === 'junta_directiva');
+  if (sesiones.length === 0) return [];
+
+  const ids = sesiones.map((fila) => fila.id);
+
+  const [{ data: minutas, error: errorMinutas }, { data: acuerdos, error: errorAcuerdos }] = await Promise.all([
+    supabase.from('minutas').select('id, sesion_id, contenido, version, aprobada, aprobada_en').in('sesion_id', ids),
+    supabase.from('acuerdos').select('id, sesion_id, tarea_id').in('sesion_id', ids),
+  ]);
+
+  if (errorMinutas) throw new Error(errorMinutas.message);
+  if (errorAcuerdos) throw new Error(errorAcuerdos.message);
+
+  const minutaPorSesion = new Map<string, Fila>();
+  ((minutas ?? []) as Fila[]).forEach((fila) => minutaPorSesion.set(texto(fila.sesion_id), fila));
+
+  const acuerdosTotal = new Map<string, number>();
+  const acuerdosConTarea = new Map<string, number>();
+  ((acuerdos ?? []) as Fila[]).forEach((fila) => {
+    const id = texto(fila.sesion_id);
+    acuerdosTotal.set(id, (acuerdosTotal.get(id) ?? 0) + 1);
+    if (fila.tarea_id) acuerdosConTarea.set(id, (acuerdosConTarea.get(id) ?? 0) + 1);
+  });
+
+  return sesiones.map((sesion) => {
+    const minuta = minutaPorSesion.get(sesion.id);
+    const contenido = texto(minuta?.contenido).replace(/\s+/g, ' ').trim();
+    return {
+      sesion,
+      version: aNumero(minuta?.version, 1),
+      aprobada: Boolean(minuta?.aprobada),
+      aprobadaEn: (minuta?.aprobada_en as string | null) ?? null,
+      extracto: contenido.length > 140 ? `${contenido.slice(0, 140)}…` : contenido,
+      acuerdosTotal: acuerdosTotal.get(sesion.id) ?? 0,
+      acuerdosConTarea: acuerdosConTarea.get(sesion.id) ?? 0,
+    };
+  });
+}
+
 export interface EntradaPunto {
   id?: string;
   sesionId: string;

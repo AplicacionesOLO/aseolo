@@ -134,7 +134,7 @@ export async function crearSolicitud(solicitud: NuevaSolicitud): Promise<{ id: s
       cuota_estimada: solicitud.cuotaEstimada,
       proposito: solicitud.proposito,
       estado: 'pendiente',
-      aprobaciones_requeridas: Math.max(1, solicitud.aprobacionesRequeridas),
+      aprobaciones_requeridas: Math.max(3, solicitud.aprobacionesRequeridas),
       aprobaciones_completadas: 0,
       external_id: solicitud.externalId,
     })
