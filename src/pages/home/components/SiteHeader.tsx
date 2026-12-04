@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { navegacionPrincipal } from '@/mocks/home';
 import { useAuth } from '@/hooks/useAuth';
 import { useContenidoPublico } from '@/hooks/useContenidoPublico';
+import EnlaceSeccion from '@/components/feature/EnlaceSeccion';
 
 const LOGO_ASEOLO =
   'https://static.readdy.ai/image/96746b7ba583c55b81aa58d37fd022fd/755c35b725719e1952bbe548e35f6a5b.png';
@@ -78,9 +79,9 @@ export default function SiteHeader() {
 
           <nav aria-label="Navegación principal" className="hidden items-center gap-1 lg:flex">
             {navegacionPrincipal.map((item) => (
-              <a
+              <EnlaceSeccion
                 key={item.etiqueta}
-                href={item.destino}
+                destino={item.destino}
                 className="group relative cursor-pointer whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold text-foreground-700 transition-colors hover:text-primary-800"
               >
                 {item.etiqueta}
@@ -88,7 +89,7 @@ export default function SiteHeader() {
                   className="absolute inset-x-3.5 -bottom-0.5 h-[3px] origin-left scale-x-0 rounded-full bg-accent-500 transition-transform duration-300 group-hover:scale-x-100"
                   aria-hidden="true"
                 />
-              </a>
+              </EnlaceSeccion>
             ))}
             <Link
               to="/seguros"
@@ -122,13 +123,13 @@ export default function SiteHeader() {
               <i className="ri-user-smile-line text-base" aria-hidden="true" />
               {etiquetaAcceso}
             </Link>
-            <a
-              href="#contacto"
+            <EnlaceSeccion
+              destino="#contacto"
               className="hidden cursor-pointer items-center gap-2 whitespace-nowrap rounded-full bg-secondary-500 px-5 py-2.5 text-sm font-bold text-background-50 shadow-soft transition-all hover:-translate-y-0.5 hover:bg-secondary-600 sm:flex"
             >
               Quiero asociarme
               <i className="ri-arrow-right-line text-base" aria-hidden="true" />
-            </a>
+            </EnlaceSeccion>
             <button
               type="button"
               onClick={() => setAbierto((valor) => !valor)}
@@ -145,15 +146,15 @@ export default function SiteHeader() {
           <div className="border-t border-foreground-950/10 bg-background-50 px-4 pb-5 pt-3 lg:hidden">
             <nav aria-label="Navegación móvil" className="flex flex-col">
               {navegacionPrincipal.map((item) => (
-                <a
+                <EnlaceSeccion
                   key={item.etiqueta}
-                  href={item.destino}
+                  destino={item.destino}
                   onClick={() => setAbierto(false)}
                   className="flex cursor-pointer items-center justify-between border-b border-foreground-950/5 py-3 text-sm font-semibold text-foreground-800"
                 >
                   {item.etiqueta}
                   <i className="ri-arrow-right-s-line text-base text-primary-600" aria-hidden="true" />
-                </a>
+                </EnlaceSeccion>
               ))}
               <Link
                 to="/seguros"
@@ -187,13 +188,13 @@ export default function SiteHeader() {
                 <i className="ri-user-smile-line text-base" aria-hidden="true" />
                 {etiquetaAcceso}
               </Link>
-              <a
-                href="#contacto"
+              <EnlaceSeccion
+                destino="#contacto"
                 onClick={() => setAbierto(false)}
                 className="flex cursor-pointer items-center justify-center gap-2 rounded-full bg-secondary-500 px-4 py-2.5 text-sm font-bold text-background-50"
               >
                 Quiero asociarme
-              </a>
+              </EnlaceSeccion>
             </div>
           </div>
         ) : null}

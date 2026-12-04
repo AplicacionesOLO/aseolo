@@ -234,9 +234,6 @@ insert into public.tipos_credito (
   ('50000000-0000-4000-8000-000000000001', 'personal', 'Crédito personal',
    'Para gastos personales, compra de equipo o consolidación de deudas menores.',
    18.500, 'interes_simple', 6, 60, 100000, 6000000, 1, 1),
-  ('50000000-0000-4000-8000-000000000002', 'vivienda', 'Crédito de vivienda',
-   'Mejoras, ampliación o compra de vivienda. Requiere avalúo y dos aprobaciones.',
-   14.000, 'amortizacion_francesa', 24, 120, 1000000, 25000000, 2, 2),
   ('50000000-0000-4000-8000-000000000003', 'emergencia', 'Crédito de emergencia',
    'Atención de situaciones médicas o familiares imprevistas.',
    12.000, 'interes_simple', 3, 24, 50000, 1500000, 1, 3);
@@ -259,12 +256,6 @@ insert into public.reglas_credito (
   ('51000000-0000-4000-8000-000000000005', '50000000-0000-4000-8000-000000000001', 'plazo_max_meses', 'Plazo máximo personal',
    'Plazo máximo autorizado para crédito personal.', 'numero', 60, 'meses',
    'El plazo máximo para crédito personal es de 60 meses.', 2),
-  ('51000000-0000-4000-8000-000000000006', '50000000-0000-4000-8000-000000000002', 'monto_maximo', 'Monto máximo vivienda',
-   'Tope de monto para crédito de vivienda.', 'numero', 25000000, 'CRC',
-   'El monto máximo para vivienda es ₡25.000.000.', 1),
-  ('51000000-0000-4000-8000-000000000007', '50000000-0000-4000-8000-000000000002', 'requiere_aval', 'Requiere avalúo',
-   'Si el crédito de vivienda exige avalúo formal.', 'booleano', 1, 'booleano',
-   'Este crédito requiere presentar un avalúo formal.', 2),
   ('51000000-0000-4000-8000-000000000008', '50000000-0000-4000-8000-000000000003', 'monto_maximo', 'Monto máximo emergencia',
    'Tope de monto para crédito de emergencia.', 'numero', 1500000, 'CRC',
    'El monto máximo de emergencia es ₡1.500.000.', 1);

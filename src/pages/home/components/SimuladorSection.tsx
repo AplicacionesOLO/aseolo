@@ -101,7 +101,7 @@ export default function SimuladorSection() {
           <div className="mt-9 grid gap-6 rounded-[1.75rem] border border-background-50/10 bg-background-50/5 p-4 backdrop-blur md:p-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-background-50/50">Tipo de crédito</p>
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {tiposCreditoSimulador.map((item) => {
                   const activo = item.id === tipo.id;
                   return (

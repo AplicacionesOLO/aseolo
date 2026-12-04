@@ -8,8 +8,11 @@ import ConveniosSection from '@/pages/home/components/ConveniosSection';
 import NoticiasSection from '@/pages/home/components/NoticiasSection';
 import ContactoSection from '@/pages/home/components/ContactoSection';
 import SiteFooter from '@/pages/home/components/SiteFooter';
+import useDesplazamientoHash from '@/hooks/useDesplazamientoHash';
 
 export default function Home() {
+  useDesplazamientoHash();
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-background-50">
       <SiteHeader />

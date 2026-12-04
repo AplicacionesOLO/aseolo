@@ -238,7 +238,7 @@ export default function CalculadoraAsociado() {
       <div className="mt-7 grid grid-cols-1 gap-5 lg:grid-cols-3">
         <section className="rounded-card border-2 border-foreground-950/10 bg-background-50 p-5 md:p-6 lg:col-span-2">
           <h2 className="font-heading text-lg font-bold text-foreground-950">1. Elegí la línea de crédito</h2>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {tipos.map((tipo) => (
               <button
                 key={tipo.id}

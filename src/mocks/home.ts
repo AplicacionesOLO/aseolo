@@ -44,7 +44,6 @@ export const cintilloAliados = [
 export const tiposCreditoSimulador = [
   { id: 'personal', nombre: 'Crédito personal', tasa: 14.5, plazoMax: 60, montoMax: 6000000, montoMin: 200000 },
   { id: 'emergencia', nombre: 'Emergencia', tasa: 9.5, plazoMax: 24, montoMax: 1500000, montoMin: 50000 },
-  { id: 'vivienda', nombre: 'Vivienda', tasa: 12.0, plazoMax: 120, montoMax: 25000000, montoMin: 1000000 },
 ];
 
 export const perfilSimulacion = {
@@ -123,7 +122,7 @@ export const noticias = [
     fecha: '12 de enero de 2026',
     extracto: 'Se colocaron 148 créditos por ₡612 millones, con una morosidad del 2,1%.',
     contenido:
-      'El Comité de Crédito presentó el cierre del período 2025. Durante el año se colocaron 148 créditos por un monto total de ₡612.450.000, con un saldo pendiente de ₡318.200.000 al 31 de diciembre.\n\nLa morosidad se mantuvo en 2,1%, por debajo de la meta del 3%. El 62% de las solicitudes fueron de crédito personal y un 24% de emergencia. El resto se repartió entre vivienda y consolidación de deudas.\n\nPara 2026 se ajustaron las reglas de elegibilidad: la relación cuota-ingreso máxima baja a 35% y el plazo máximo de crédito personal se mantiene en 60 meses. Las reglas completas están publicadas en el área de asociados.',
+      'El Comité de Crédito presentó el cierre del período 2025. Durante el año se colocaron 148 créditos por un monto total de ₡612.450.000, con un saldo pendiente de ₡318.200.000 al 31 de diciembre.\n\nLa morosidad se mantuvo en 2,1%, por debajo de la meta del 3%. El 62% de las solicitudes fueron de crédito personal y un 24% de emergencia. El resto se repartió entre las demás líneas y consolidación de deudas.\n\nPara 2026 se ajustaron las reglas de elegibilidad: la relación cuota-ingreso máxima baja a 35% y el plazo máximo de crédito personal se mantiene en 60 meses. Las reglas completas están publicadas en el área de asociados.',
     imagen:
       'https://readdy.ai/api/search-image?query=Financial%20documents%20and%20a%20calculator%20on%20a%20wooden%20desk%2C%20soft%20morning%20light%2C%20notebook%20with%20handwritten%20figures%2C%20coffee%20cup%2C%20warm%20neutral%20tones%2C%20clean%20editorial%20still%20life%20photography%20with%20shallow%20depth%20of%20field&width=900&height=600&seq=aseolo-noticia-finanzas-03&orientation=landscape',
     destacada: false,

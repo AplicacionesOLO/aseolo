@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { navegacionPrincipal } from '@/mocks/home';
 import { useContenidoPublico } from '@/hooks/useContenidoPublico';
+import EnlaceSeccion from '@/components/feature/EnlaceSeccion';
 
 const LOGO_ASEOLO =
   'https://static.readdy.ai/image/96746b7ba583c55b81aa58d37fd022fd/755c35b725719e1952bbe548e35f6a5b.png';
@@ -45,13 +46,13 @@ export default function SiteFooter() {
               </p>
             </div>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-              <a
-                href="#contacto"
+              <EnlaceSeccion
+                destino="#contacto"
                 className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-background-50 px-6 py-3 text-sm font-bold text-primary-800 transition-transform hover:-translate-y-0.5"
               >
                 Quiero asociarme
                 <i className="ri-arrow-right-line text-base" aria-hidden="true" />
-              </a>
+              </EnlaceSeccion>
               <Link
                 to="/acceso"
                 className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-background-50/40 px-6 py-3 text-sm font-bold text-background-50 transition-colors hover:bg-background-50/10"
@@ -104,12 +105,12 @@ export default function SiteFooter() {
             <ul className="mt-4 space-y-2.5">
               {navegacionPrincipal.map((item) => (
                 <li key={item.etiqueta}>
-                  <a
-                    href={item.destino}
+                  <EnlaceSeccion
+                    destino={item.destino}
                     className="cursor-pointer text-sm font-medium text-foreground-700 transition-colors hover:text-primary-700"
                   >
                     {item.etiqueta}
-                  </a>
+                  </EnlaceSeccion>
                 </li>
               ))}
             </ul>
@@ -136,12 +137,12 @@ export default function SiteFooter() {
               </li>
               {enlacesInstitucionales.slice(0, 3).map((enlace) => (
                 <li key={enlace.etiqueta}>
-                  <a
-                    href={enlace.destino}
+                  <EnlaceSeccion
+                    destino={enlace.destino}
                     className="cursor-pointer text-sm font-medium text-foreground-700 transition-colors hover:text-primary-700"
                   >
                     {enlace.etiqueta}
-                  </a>
+                  </EnlaceSeccion>
                 </li>
               ))}
             </ul>

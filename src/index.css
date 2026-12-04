@@ -143,15 +143,26 @@
   html {
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
+    width: 100%;
   }
 
   body {
     margin: 0;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
     background-color: oklch(var(--background-50));
     color: oklch(var(--foreground-950));
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   h1,
@@ -165,6 +176,10 @@
 
   ::selection {
     background-color: oklch(var(--accent-300) / 0.55);
+  }
+
+  section[id] {
+    scroll-margin-top: 8rem;
   }
 
   :focus-visible {
