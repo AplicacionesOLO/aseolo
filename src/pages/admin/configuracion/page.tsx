@@ -39,6 +39,7 @@ import {
   Pestanas,
   Selector,
 } from '@/pages/admin/components/ui';
+import CuentasAcceso from '@/pages/admin/configuracion/components/CuentasAcceso';
 
 const opciones = [
   { id: 'usuarios', etiqueta: 'Usuarios', icono: 'ri-team-line' },
@@ -131,6 +132,7 @@ export default function AdminConfiguracion() {
 
       {pestana === 'usuarios' ? (
         <div className="space-y-3">
+          <CuentasAcceso />
           <div className="flex justify-end">
             <BotonPrimario type="button" icono="ri-user-add-line" onClick={() => { setPerfilForm(perfilVacio); setErrorForm(''); setModalPerfil(true); }}>Nuevo usuario</BotonPrimario>
           </div>

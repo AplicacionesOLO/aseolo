@@ -6,6 +6,19 @@ import { useAuth } from '@/hooks/useAuth';
 const LOGO_ASEOLO =
   'https://static.readdy.ai/image/96746b7ba583c55b81aa58d37fd022fd/755c35b725719e1952bbe548e35f6a5b.png';
 
+const DOMINIO_CORREO = 'aseolo.cr';
+
+/**
+ * Los asociados ingresan con su número de cédula y el sistema completa el correo.
+ * Si la persona escribe un correo completo, se respeta tal cual.
+ */
+function resolverCorreo(valor: string) {
+  const limpio = valor.trim().toLowerCase();
+  if (limpio.includes('@')) return limpio;
+  const soloAlfanumerico = limpio.replace(/[^0-9a-z]/g, '');
+  return `${soloAlfanumerico}@${DOMINIO_CORREO}`;
+}
+
 export default function Acceso() {
   const { sesion, cargandoSesion, iniciarSesion } = useAuth();
   const navegar = useNavigate();
@@ -31,7 +44,7 @@ export default function Acceso() {
     setEnviando(true);
     setError(null);
 
-    const resultado = await iniciarSesion(correo, clave);
+    const resultado = await iniciarSesion(resolverCorreo(correo), clave.trim());
     setEnviando(false);
 
     if (resultado.error) {
@@ -114,23 +127,23 @@ export default function Acceso() {
             Acceso al sistema
           </h1>
           <p className="mt-2 text-sm text-foreground-600">
-            Ingresá con el correo registrado. El mismo acceso sirve para el área de asociados y para el panel administrativo.
+            Ingresá con tu número de cédula. Si tu cuenta usa correo institucional, también podés escribirlo. El mismo acceso sirve para el área de asociados y para el panel administrativo.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-4">
             <div className="min-w-0">
               <label htmlFor="correo" className="text-xs font-semibold text-foreground-700">
-                Correo electrónico
+                Cédula o correo electrónico
               </label>
               <input
                 id="correo"
                 name="correo"
-                type="email"
+                type="text"
                 required
-                autoComplete="email"
+                autoComplete="username"
                 value={correo}
                 onChange={(evento) => setCorreo(evento.target.value)}
-                placeholder="nombre@correo.cr"
+                placeholder="1-2345-6789"
                 className="mt-1.5 w-full box-border rounded-lg border border-foreground-950/15 bg-background-50 px-3.5 py-3 text-sm text-foreground-900 outline-none transition-colors placeholder:text-foreground-400 focus:border-primary-700"
               />
             </div>
@@ -147,7 +160,7 @@ export default function Acceso() {
                   autoComplete="current-password"
                   value={clave}
                   onChange={(evento) => setClave(evento.target.value)}
-                  placeholder="Tu contraseña"
+                  placeholder="Tu número de ficha"
                   className="w-full box-border rounded-lg border border-foreground-950/15 bg-background-50 px-3.5 py-3 pr-11 text-sm text-foreground-900 outline-none transition-colors placeholder:text-foreground-400 focus:border-primary-700"
                 />
                 <button
