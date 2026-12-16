@@ -18,13 +18,23 @@ function responder(cuerpo: unknown, estado = 200) {
 }
 
 /**
- * Supabase exige un mínimo de 6 caracteres en la contraseña.
- * Las fichas cortas se completan con ceros a la izquierda (575 -> 000575).
+ * La contraseña inicial son "los últimos 5 dígitos de la cédula".
+ * Supabase exige un mínimo de 6 caracteres, por eso se completa con
+ * ceros a la izquierda hasta llegar a 6 (30509 -> 030509).
  */
-function claveDeFicha(codigo: string) {
-  const limpio = String(codigo ?? '').trim();
-  if (!/^\d+$/.test(limpio)) return limpio;
-  return limpio.padStart(6, '0');
+function claveDeCedula(cedula: string) {
+  const digitos = String(cedula ?? '').replace(/\D/g, '');
+  if (!digitos) return '';
+  return digitos.slice(-5).padStart(6, '0');
+}
+
+/**
+ * El usuario de acceso es el número de ficha convertido en correo interno.
+ * Ejemplo: ficha 0045 -> 0045@aseolo.cr
+ */
+function correoDeFicha(ficha: string) {
+  const limpio = String(ficha ?? '').replace(/[^0-9a-z]/gi, '').toLowerCase();
+  return limpio ? `${limpio}@${DOMINIO}` : '';
 }
 
 Deno.serve(async (req) => {
@@ -93,7 +103,7 @@ Deno.serve(async (req) => {
 
   const { data: pendientes, error: errorPendientes } = await admin
     .from('perfiles')
-    .select('id, email, codigo_asociado, nombre_completo')
+    .select('id, email, codigo_asociado, nombre_completo, cedula')
     .is('auth_user_id', null)
     .order('codigo_asociado', { ascending: true })
     .limit(limite);
@@ -105,15 +115,20 @@ Deno.serve(async (req) => {
   let enlazados = 0;
 
   for (const perfil of pendientes ?? []) {
-    const correo = String(perfil.email ?? '').trim().toLowerCase();
     const ficha = String(perfil.codigo_asociado ?? '').trim();
+    const cedula = String(perfil.cedula ?? '').trim();
+    const correo = correoDeFicha(ficha);
 
-    if (!correo) {
-      errores.push(perfil.nombre_completo + ': no tiene correo registrado.');
-      continue;
-    }
     if (!ficha) {
       errores.push(perfil.nombre_completo + ': no tiene numero de ficha.');
+      continue;
+    }
+    if (!cedula) {
+      errores.push(perfil.nombre_completo + ': no tiene cedula registrada.');
+      continue;
+    }
+    if (!correo) {
+      errores.push(perfil.nombre_completo + ': la ficha no es valida para generar el usuario.');
       continue;
     }
 
@@ -122,7 +137,7 @@ Deno.serve(async (req) => {
     if (!idCuenta) {
       const { data: creada, error: errorCrear } = await admin.auth.admin.createUser({
         email: correo,
-        password: claveDeFicha(ficha),
+        password: claveDeCedula(cedula),
         email_confirm: true,
         user_metadata: {
           nombre_completo: perfil.nombre_completo,
