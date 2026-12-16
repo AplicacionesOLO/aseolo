@@ -4,12 +4,13 @@ services:
     runtime: static
     buildCommand: npm install && npm run build
     staticPublishPath: ./out
-    envVars:
-      - key: VITE_PUBLIC_SUPABASE_URL
-        value: https://skiptreblotctmogrigi.supabase.co
-      - key: VITE_PUBLIC_SUPABASE_ANON_KEY
-        value: sb_publishable_G1Jr6i5OPCXT5eI8hw82uw_BwDETGzf
+    # Las credenciales públicas de Supabase están fijadas en src/lib/supabase.ts.
+    # No se declaran variables VITE_PUBLIC_SUPABASE_* aquí a propósito: si quedan
+    # valores antiguos o de otro proyecto en el panel de Render, el sitio apunta
+    # al proyecto equivocado y Supabase responde 401 "Invalid API key".
     routes:
+      # Necesario para que rutas internas como /acceso o /mi/perfil
+      # no devuelvan 404 al recargar la página.
       - type: rewrite
         source: /*
         destination: /index.html

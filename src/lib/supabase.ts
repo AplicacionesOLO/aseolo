@@ -1,41 +1,26 @@
 import { createClient } from '@supabase/supabase-js';
 
 /**
- * Valores públicos del proyecto (la clave publicable está diseñada para viajar
- * en el navegador, igual que el resto de proyectos de Supabase).
- * Se usan como respaldo cuando el proveedor de hosting no expone las variables
- * de entorno en tiempo de compilación.
+ * Credenciales del proyecto ASEOLO.
+ *
+ * La URL y la llave publicable de Supabase están diseñadas para viajar en el
+ * navegador (son el equivalente a la antigua "anon key"), por lo que se fijan
+ * aquí como fuente única de verdad.
+ *
+ * Motivo: al desplegar en Render, el entorno de compilación puede contener
+ * variables VITE_PUBLIC_SUPABASE_* antiguas o de otro proyecto. Si se leen,
+ * el sitio arranca contra el proyecto equivocado y Supabase responde
+ * 401 "Invalid API key". Al dejar de depender de ellas, el despliegue es
+ * determinista en cualquier hosting (Render, Vercel, Netlify, local).
  */
-const URL_PUBLICA_RESPALDO = 'https://skiptreblotctmogrigi.supabase.co';
-const CLAVE_PUBLICA_RESPALDO = 'sb_publishable_G1Jr6i5OPCXT5eI8hw82uw_BwDETGzf';
-
-function esUrlValida(valor: string | undefined): boolean {
-  return typeof valor === 'string' && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(valor.trim());
-}
-
-function esClavePublicaValida(valor: string | undefined): boolean {
-  if (typeof valor !== 'string') return false;
-  const limpia = valor.trim();
-  return limpia.startsWith('sb_publishable_') || limpia.startsWith('eyJ');
-}
-
-const urlConfigurada = (import.meta.env.VITE_PUBLIC_SUPABASE_URL as string | undefined)?.trim();
-const claveConfigurada = (import.meta.env.VITE_PUBLIC_SUPABASE_ANON_KEY as string | undefined)?.trim();
-
-const supabaseUrl = esUrlValida(urlConfigurada) ? (urlConfigurada as string) : URL_PUBLICA_RESPALDO;
-const supabaseAnonKey = esClavePublicaValida(claveConfigurada) ? (claveConfigurada as string) : CLAVE_PUBLICA_RESPALDO;
-
-if (supabaseUrl !== urlConfigurada || supabaseAnonKey !== claveConfigurada) {
-  console.warn(
-    '[ASEOLO] No se detectaron credenciales válidas de Supabase en el entorno de compilación. Se usan los valores públicos del proyecto.',
-  );
-}
+const SUPABASE_URL = 'https://skiptreblotctmogrigi.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_G1Jr6i5OPCXT5eI8hw82uw_BwDETGzf';
 
 /**
  * Cliente único de Supabase para todo el proyecto (patrón singleton).
  * Nunca se crean instancias adicionales en componentes.
  */
-export const supabase = createClient(supabaseUrl.replace(/\/$/, ''), supabaseAnonKey, {
+export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
