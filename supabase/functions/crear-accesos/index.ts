@@ -18,14 +18,13 @@ function responder(cuerpo: unknown, estado = 200) {
 }
 
 /**
- * La contraseña inicial son "los últimos 5 dígitos de la cédula".
- * Supabase exige un mínimo de 6 caracteres, por eso se completa con
- * ceros a la izquierda hasta llegar a 6 (30509 -> 030509).
+ * La contraseña inicial son "los últimos 6 dígitos de la cédula".
+ * Si la cédula tiene menos de 6 dígitos se usa lo que haya disponible.
  */
 function claveDeCedula(cedula: string) {
   const digitos = String(cedula ?? '').replace(/\D/g, '');
   if (!digitos) return '';
-  return digitos.slice(-5).padStart(6, '0');
+  return digitos.slice(-6);
 }
 
 /**

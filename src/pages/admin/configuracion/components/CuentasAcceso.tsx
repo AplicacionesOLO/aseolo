@@ -101,7 +101,7 @@ export default function CuentasAcceso() {
           </h2>
           <p className="mt-2 max-w-2xl text-xs leading-relaxed text-foreground-600">
             Cada asociado ingresa con su <span className="font-semibold text-foreground-800">número de ficha</span> como
-            usuario y los <span className="font-semibold text-foreground-800">últimos 5 dígitos de su cédula</span> como
+            usuario y los <span className="font-semibold text-foreground-800">últimos 6 dígitos de su cédula</span> como
             contraseña inicial. El sistema crea la cuenta, confirma el correo y la vincula al perfil automáticamente.
           </p>
         </div>
@@ -149,7 +149,7 @@ export default function CuentasAcceso() {
       <div className="mt-5 flex flex-col gap-3 border-t border-foreground-950/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-[11px] leading-relaxed text-foreground-500">
           Dominio de las cuentas: <span className="font-semibold text-foreground-700">ficha@{DOMINIO}</span>. La
-          contraseña se completa con un cero a la izquierda si los 5 dígitos no llegan al mínimo de 6 caracteres.
+          contraseña son los últimos 6 dígitos de la cédula.
         </p>
         <BotonPrimario
           type="button"

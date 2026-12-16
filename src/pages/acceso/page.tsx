@@ -127,7 +127,7 @@ export default function Acceso() {
             Acceso al sistema
           </h1>
           <p className="mt-2 text-sm text-foreground-600">
-            Ingresá con tu <strong className="font-semibold text-foreground-800">número de ficha</strong>. Tu contraseña inicial son los <strong className="font-semibold text-foreground-800">últimos 5 dígitos de tu cédula</strong>. Si tu cuenta es de la junta directiva, escribí el correo completo.
+            Ingresá con tu <strong className="font-semibold text-foreground-800">número de ficha</strong>. Tu contraseña inicial son los <strong className="font-semibold text-foreground-800">últimos 6 dígitos de tu cédula</strong>. Si tu cuenta es de la junta directiva, escribí el correo completo.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-4">
@@ -160,7 +160,7 @@ export default function Acceso() {
                   autoComplete="current-password"
                   value={clave}
                   onChange={(evento) => setClave(evento.target.value)}
-                  placeholder="Últimos 5 dígitos de tu cédula"
+                  placeholder="Últimos 6 dígitos de tu cédula"
                   className="w-full box-border rounded-lg border border-foreground-950/15 bg-background-50 px-3.5 py-3 pr-11 text-sm text-foreground-900 outline-none transition-colors placeholder:text-foreground-400 focus:border-primary-700"
                 />
                 <button
