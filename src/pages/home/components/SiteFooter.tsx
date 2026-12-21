@@ -13,6 +13,8 @@ const redes = [
 ];
 
 const enlacesInstitucionales = [
+  { etiqueta: 'Junta directiva', destino: '#junta' },
+  { etiqueta: 'Calculadora de ahorro', destino: '#ahorro' },
   { etiqueta: 'Beneficios', destino: '#beneficios' },
   { etiqueta: 'Convenios', destino: '#convenios' },
   { etiqueta: 'Noticias', destino: '#noticias' },
@@ -135,7 +137,7 @@ export default function SiteFooter() {
                   Seguros y bienestar
                 </Link>
               </li>
-              {enlacesInstitucionales.slice(0, 3).map((enlace) => (
+              {enlacesInstitucionales.map((enlace) => (
                 <li key={enlace.etiqueta}>
                   <EnlaceSeccion
                     destino={enlace.destino}

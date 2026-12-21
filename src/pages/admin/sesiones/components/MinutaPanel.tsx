@@ -1,28 +1,75 @@
 import { useEffect, useState } from 'react';
-import { aprobarMinuta, guardarMinuta, type MinutaFila } from '@/services/adminSesionesService';
+import {
+  aprobarMinuta,
+  guardarMinuta,
+  type AcuerdoFila,
+  type AsistenteFila,
+  type MinutaFila,
+  type PuntoAgenda,
+  type SesionFila,
+} from '@/services/adminSesionesService';
+import {
+  anioDe,
+  construirDatosIa,
+  generarActaConIa,
+  guardarActa,
+  listaAsistentesActa,
+  obtenerActaDeSesion,
+  redactarMinutaConIa,
+  sugerirNumeroActa,
+  type ActaRegistro,
+} from '@/services/adminActasService';
+import { descargarActaDocx } from '@/lib/actaDocx';
 import { formatFechaLarga } from '@/lib/format';
-import { AvisoError, AvisoExito, AreaTexto, BotonPrimario, EtiquetaEstado } from '@/pages/admin/components/ui';
+import { AvisoError, AvisoExito, AreaTexto, BotonPrimario, BotonSecundario, EtiquetaEstado } from '@/pages/admin/components/ui';
 
 export default function MinutaPanel({
-  sesionId,
+  sesion,
   minuta,
+  puntos,
+  asistentes,
+  acuerdos,
   perfilId,
   onRefresh,
 }: {
-  sesionId: string;
+  sesion: SesionFila;
   minuta: MinutaFila | null;
+  puntos: PuntoAgenda[];
+  asistentes: AsistenteFila[];
+  acuerdos: AcuerdoFila[];
   perfilId: string | null;
   onRefresh: () => Promise<void>;
 }) {
   const [contenido, setContenido] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [aprobando, setAprobando] = useState(false);
+  const [redactando, setRedactando] = useState(false);
+  const [generandoActa, setGenerandoActa] = useState(false);
+  const [descargando, setDescargando] = useState(false);
+  const [actaGenerada, setActaGenerada] = useState<ActaRegistro | null>(null);
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
+
+  const sesionId = sesion.id;
 
   useEffect(() => {
     setContenido(minuta?.contenido ?? '');
   }, [minuta]);
+
+  useEffect(() => {
+    let vigente = true;
+    (async () => {
+      try {
+        const registro = await obtenerActaDeSesion(sesionId);
+        if (vigente) setActaGenerada(registro);
+      } catch (errorCapturado) {
+        console.error(errorCapturado);
+      }
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, [sesionId]);
 
   const guardar = async () => {
     setGuardando(true);
@@ -40,6 +87,56 @@ export default function MinutaPanel({
     }
   };
 
+  const redactar = async () => {
+    setRedactando(true);
+    setError('');
+    setExito('');
+    try {
+      const datos = construirDatosIa({ sesion, puntos, acuerdos, asistentes, minuta: '', numeroActa: '' });
+      const texto = await redactarMinutaConIa(datos);
+      setContenido(texto);
+      setExito('Borrador redactado en prosa. Revisalo y guardá los cambios.');
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setError(errorCapturado instanceof Error ? errorCapturado.message : 'No pudimos redactar la minuta con IA.');
+    } finally {
+      setRedactando(false);
+    }
+  };
+
+  const generarActa = async (textoMinuta: string) => {
+    setGenerandoActa(true);
+    try {
+      const existente = await obtenerActaDeSesion(sesionId);
+      if (existente) {
+        setActaGenerada(existente);
+        setExito(`Minuta aprobada. El acta No. ${existente.numero} ya estaba registrada.`);
+        return;
+      }
+
+      const numero = await sugerirNumeroActa(sesion.fecha);
+      const datos = construirDatosIa({ sesion, puntos, acuerdos, asistentes, minuta: textoMinuta, numeroActa: numero });
+      const estructura = await generarActaConIa(datos);
+      const asistentesActa = listaAsistentesActa(asistentes);
+      const registro = await guardarActa({
+        sesionId,
+        estructura,
+        asistentes: asistentesActa,
+        perfilId,
+        anio: anioDe(sesion.fecha),
+      });
+
+      setActaGenerada(registro);
+      setExito(`Minuta aprobada y acta No. ${registro.numero} generada con IA, guardada y lista para descargar.`);
+      await onRefresh();
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setError('La minuta quedó aprobada, pero no pudimos generar el acta automáticamente. Podés generarla desde la pestaña Acta.');
+    } finally {
+      setGenerandoActa(false);
+    }
+  };
+
   const aprobar = async () => {
     setAprobando(true);
     setError('');
@@ -47,15 +144,33 @@ export default function MinutaPanel({
     try {
       await guardarMinuta(sesionId, contenido, perfilId);
       await aprobarMinuta(sesionId, perfilId);
-      setExito('Minuta aprobada y registrada.');
+      setExito('Minuta aprobada.');
       await onRefresh();
+      setAprobando(false);
+      await generarActa(contenido);
     } catch (errorCapturado) {
       console.error(errorCapturado);
       setError('No pudimos aprobar la minuta.');
-    } finally {
       setAprobando(false);
     }
   };
+
+  const descargar = async () => {
+    if (!actaGenerada) return;
+    setDescargando(true);
+    setError('');
+    try {
+      await descargarActaDocx(actaGenerada);
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setError('No pudimos preparar el archivo de Word del acta.');
+    } finally {
+      setDescargando(false);
+    }
+  };
+
+  const ocupado = guardando || aprobando || generandoActa;
+  const conContenido = contenido.trim() !== '';
 
   return (
     <div className="space-y-4">
@@ -68,6 +183,21 @@ export default function MinutaPanel({
       {error ? <AvisoError mensaje={error} /> : null}
       {exito ? <AvisoExito mensaje={exito} /> : null}
 
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[11px] leading-relaxed text-foreground-500">
+          La minuta se escribe en prosa continua. La IA usa la agenda y los acuerdos registrados.
+        </p>
+        <BotonSecundario
+          type="button"
+          icono={redactando ? 'ri-loader-4-line animate-spin' : 'ri-quill-pen-ai-line'}
+          onClick={() => void redactar()}
+          disabled={redactando || ocupado}
+          className="shrink-0 self-start !px-3.5 !py-2 !text-xs"
+        >
+          {redactando ? 'Redactando…' : conContenido ? 'Redactar otra vez con IA' : 'Redactar con IA'}
+        </BotonSecundario>
+      </div>
+
       <AreaTexto
         rows={16}
         value={contenido}
@@ -76,20 +206,43 @@ export default function MinutaPanel({
         className="font-body leading-relaxed"
       />
 
+      {actaGenerada ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-accent-300 bg-accent-50 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-accent-950">Acta No. {actaGenerada.numero} registrada</p>
+            <p className="mt-0.5 text-[11px] text-foreground-600">
+              Generada con IA a partir de esta minuta el {formatFechaLarga(actaGenerada.actualizadaEn)}. Se puede revisar y descargar en la
+              pestaña Acta.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void descargar()}
+            disabled={descargando}
+            className="flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent-600 px-3.5 py-2 text-[11px] font-bold text-background-50 transition-colors hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <i className={descargando ? 'ri-loader-4-line animate-spin text-sm' : 'ri-file-word-line text-sm'} aria-hidden="true" />
+            {descargando ? 'Preparando…' : 'Descargar Word'}
+          </button>
+        </div>
+      ) : null}
+
       <div className="flex flex-col-reverse gap-2 border-t border-foreground-950/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[11px] text-foreground-500">Los cambios quedan versionados. La aprobación conserva el texto actual.</p>
+        <p className="text-[11px] text-foreground-500">
+          Los cambios quedan versionados. Al aprobar la minuta se genera el acta automáticamente.
+        </p>
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
-          <BotonPrimario type="button" onClick={() => void guardar()} disabled={guardando} icono={guardando ? 'ri-loader-4-line' : 'ri-save-3-line'}>
+          <BotonPrimario type="button" onClick={() => void guardar()} disabled={guardando || aprobando} icono={guardando ? 'ri-loader-4-line animate-spin' : 'ri-save-3-line'}>
             {guardando ? 'Guardando…' : 'Guardar minuta'}
           </BotonPrimario>
           <button
             type="button"
             onClick={() => void aprobar()}
-            disabled={aprobando || !contenido.trim()}
+            disabled={ocupado || !conContenido}
             className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-accent-500 px-5 py-2.5 text-sm font-bold text-foreground-950 transition-colors hover:bg-accent-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <i className={aprobando ? 'ri-loader-4-line animate-spin text-base' : 'ri-check-double-line text-base'} aria-hidden="true" />
-            {aprobando ? 'Aprobando…' : 'Aprobar minuta'}
+            <i className={aprobando || generandoActa ? 'ri-loader-4-line animate-spin text-base' : 'ri-check-double-line text-base'} aria-hidden="true" />
+            {aprobando ? 'Aprobando…' : generandoActa ? 'Generando acta…' : 'Aprobar minuta'}
           </button>
         </div>
       </div>

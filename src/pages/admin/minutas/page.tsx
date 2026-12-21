@@ -19,6 +19,8 @@ import {
 } from '@/pages/admin/components/ui';
 import MinutaPanel from '@/pages/admin/sesiones/components/MinutaPanel';
 import AcuerdosPanel from '@/pages/admin/sesiones/components/AcuerdosPanel';
+import ActaPanel from '@/pages/admin/sesiones/components/ActaPanel';
+import { listarResumenActas, type ActaResumen } from '@/services/adminActasService';
 
 type FiltroMinuta = 'todas' | 'aprobadas' | 'redaccion' | 'sin';
 
@@ -43,10 +45,11 @@ export default function AdminMinutas() {
   const [perfiles, setPerfiles] = useState<PerfilAdmin[]>([]);
   const [comites, setComites] = useState<ComiteFila[]>([]);
   const [detalle, setDetalle] = useState<SesionDetalle | null>(null);
+  const [actas, setActas] = useState<Record<string, ActaResumen>>({});
   const [cargando, setCargando] = useState(true);
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
   const [error, setError] = useState('');
-  const [pestana, setPestana] = useState<'minuta' | 'acuerdos'>('minuta');
+  const [pestana, setPestana] = useState<'minuta' | 'acuerdos' | 'acta'>('minuta');
   const [filtro, setFiltro] = useState<FiltroMinuta>('todas');
 
   const seleccionadaId = parametros.get('sesion') ?? filas[0]?.sesion.id ?? '';
@@ -61,6 +64,7 @@ export default function AdminMinutas() {
       setFilas(lista);
       setPerfiles(listaPerfiles);
       setComites(listaComites);
+      setActas(await listarResumenActas(lista.map((fila) => fila.sesion.id)));
       setError('');
     } catch (errorCapturado) {
       console.error(errorCapturado);
@@ -235,6 +239,9 @@ export default function AdminMinutas() {
                         <span className="rounded-full bg-accent-100 px-2 py-0.5 text-accent-900">
                           {fila.acuerdosConTarea} en tareas
                         </span>
+                        {actas[fila.sesion.id] ? (
+                          <span className="rounded-full bg-primary-100 px-2 py-0.5 text-primary-800">Acta {actas[fila.sesion.id].numero}</span>
+                        ) : null}
                       </div>
                     </button>
                   );
@@ -287,9 +294,10 @@ export default function AdminMinutas() {
 
                 <div className="flex w-full gap-1 rounded-full border border-foreground-950/10 bg-background-50 p-1">
                   {([
-                    { id: 'minuta', etiqueta: 'Acta / minuta', icono: 'ri-book-open-line', contador: undefined },
-                    { id: 'acuerdos', etiqueta: 'Acuerdos y tareas', icono: 'ri-file-text-line', contador: detalle.acuerdos.length },
-                  ] as Array<{ id: 'minuta' | 'acuerdos'; etiqueta: string; icono: string; contador?: number }>).map((opcion) => (
+                    { id: 'minuta', etiqueta: 'Minuta', icono: 'ri-book-open-line', contador: undefined },
+                    { id: 'acuerdos', etiqueta: 'Acuerdos', icono: 'ri-file-text-line', contador: detalle.acuerdos.length },
+                    { id: 'acta', etiqueta: 'Acta', icono: 'ri-file-word-line', contador: undefined },
+                  ] as Array<{ id: 'minuta' | 'acuerdos' | 'acta'; etiqueta: string; icono: string; contador?: number }>).map((opcion) => (
                     <button
                       key={opcion.id}
                       type="button"
@@ -315,12 +323,16 @@ export default function AdminMinutas() {
                 <div className="rounded-card border border-foreground-950/10 bg-background-50 p-4 shadow-soft md:p-5">
                   {pestana === 'minuta' ? (
                     <MinutaPanel
-                      sesionId={detalle.sesion.id}
+                      sesion={detalle.sesion}
                       minuta={detalle.minuta}
+                      puntos={detalle.puntos}
+                      asistentes={detalle.asistentes}
+                      acuerdos={detalle.acuerdos}
                       perfilId={perfil?.id ?? null}
                       onRefresh={refrescar}
                     />
-                  ) : (
+                  ) : null}
+                  {pestana === 'acuerdos' ? (
                     <AcuerdosPanel
                       sesionId={detalle.sesion.id}
                       acuerdos={detalle.acuerdos}
@@ -329,7 +341,18 @@ export default function AdminMinutas() {
                       perfiles={perfiles}
                       onRefresh={refrescar}
                     />
-                  )}
+                  ) : null}
+                  {pestana === 'acta' ? (
+                    <ActaPanel
+                      sesion={detalle.sesion}
+                      puntos={detalle.puntos}
+                      asistentes={detalle.asistentes}
+                      acuerdos={detalle.acuerdos}
+                      minuta={detalle.minuta}
+                      perfilId={perfil?.id ?? null}
+                      onRefresh={refrescar}
+                    />
+                  ) : null}
                 </div>
               </>
             )}

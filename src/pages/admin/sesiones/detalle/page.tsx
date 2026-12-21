@@ -14,12 +14,14 @@ import AgendaPanel from '@/pages/admin/sesiones/components/AgendaPanel';
 import AsistentesPanel from '@/pages/admin/sesiones/components/AsistentesPanel';
 import MinutaPanel from '@/pages/admin/sesiones/components/MinutaPanel';
 import AcuerdosPanel from '@/pages/admin/sesiones/components/AcuerdosPanel';
+import ActaPanel from '@/pages/admin/sesiones/components/ActaPanel';
 
 const opciones = [
   { id: 'agenda', etiqueta: 'Agenda', icono: 'ri-list-ordered' },
   { id: 'asistencia', etiqueta: 'Asistencia', icono: 'ri-team-line' },
   { id: 'minuta', etiqueta: 'Minuta', icono: 'ri-book-open-line' },
   { id: 'acuerdos', etiqueta: 'Acuerdos', icono: 'ri-file-text-line' },
+  { id: 'acta', etiqueta: 'Acta', icono: 'ri-file-word-line' },
 ];
 
 const flujo: EstadoSesion[] = ['programada', 'en_curso', 'cerrada', 'aprobada'];
@@ -173,9 +175,30 @@ export default function AdminSesionDetalle() {
       {pestana === 'asistencia' ? (
         <AsistentesPanel sesionId={sesion.id} asistentes={detalle.asistentes} perfiles={perfiles} quorumRequerido={sesion.quorumRequerido} onRefresh={refrescar} />
       ) : null}
-      {pestana === 'minuta' ? <MinutaPanel sesionId={sesion.id} minuta={detalle.minuta} perfilId={perfil?.id ?? null} onRefresh={refrescar} /> : null}
+      {pestana === 'minuta' ? (
+        <MinutaPanel
+          sesion={sesion}
+          minuta={detalle.minuta}
+          puntos={detalle.puntos}
+          asistentes={detalle.asistentes}
+          acuerdos={detalle.acuerdos}
+          perfilId={perfil?.id ?? null}
+          onRefresh={refrescar}
+        />
+      ) : null}
       {pestana === 'acuerdos' ? (
         <AcuerdosPanel sesionId={sesion.id} acuerdos={detalle.acuerdos} puntos={detalle.puntos} comites={comites} perfiles={perfiles} onRefresh={refrescar} />
+      ) : null}
+      {pestana === 'acta' ? (
+        <ActaPanel
+          sesion={sesion}
+          puntos={detalle.puntos}
+          asistentes={detalle.asistentes}
+          acuerdos={detalle.acuerdos}
+          minuta={detalle.minuta}
+          perfilId={perfil?.id ?? null}
+          onRefresh={refrescar}
+        />
       ) : null}
     </div>
   );

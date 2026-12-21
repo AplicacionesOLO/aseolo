@@ -68,11 +68,16 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 - [x] Panel administrativo completo (contenido, mensajes, sesiones, tareas, créditos, configuración)
 - [x] Portada conectada a la base de datos (beneficios, convenios, noticias, contacto y cifras)
 - [x] Sección pública de junta directiva editable desde el panel
+- [x] Portada con las tarjetas de la Junta Directiva (foto, nombre y cargo) leídas en vivo de `junta_directiva`
+- [x] Calculadora pública de ahorro en la portada (sección `#ahorro`), con metas libres (Navidad, marchamo, viaje, estudios, emergencias u otra)
 - [x] Página pública de seguros (`/seguros`) con planes y coberturas editables desde **Contenido → Seguros**
 - [x] Aprobación de créditos con la junta directiva: mínimo 3 votos a favor, voto obligatorio del Presidente y confirmación con los últimos 4 dígitos de la cédula de cada miembro
 - [x] Cadena de aprobación de tres niveles (Tesorería, Secretaría, Junta directiva) visible en la bandeja y en el detalle, con contadores sincronizados
 - [x] Bitácora de auditoría de créditos con filtro por rango de fechas y exportación a CSV
 - [x] Análisis asistido por IA (minutas y solicitudes de crédito) mediante Edge Function `analisis-ia`
+- [x] Minutas redactadas en prosa con ayuda de IA (Edge Function `ia-sesiones`, modo minuta)
+- [x] Generación automática del acta al aprobar la minuta, con el formato institucional (Acuerdo No., lista de asistencia, orden del día, acuerdos, cierre y firmas)
+- [x] Acta guardada en la tabla `actas`, editable y descargable en Word (.docx)
 - [x] Tienda pública con catálogo de productos y servicios por convenio
 - [x] Programa de puntos: bono de bienvenida, ruleta diaria, puntos por visitar convenios
 - [x] Niveles (Semilla, Brote, Cosecha, Embajador) e insignias por logros
@@ -111,6 +116,7 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 | `asistentes` | Participantes y ausencias |
 | `acuerdos` / `votaciones` | Acuerdos con resultado de votación y vínculo a tarea |
 | `minutas` | Minuta por sesión, versionada y aprobable |
+| `actas` | Acta oficial por sesión: número, tipo de reunión, encabezado, orden del día con acuerdos, cierre, firmas y lista de asistentes congelada; texto plano completo para búsqueda |
 | `tareas` / `comentarios_tarea` / `historial_tarea` | Backlog con trazabilidad completa |
 | `tipos_credito` / `reglas_credito` | Productos de crédito y parámetros editables desde el admin |
 | `simulaciones` | Cálculos guardados, con resultado de reglas |
@@ -155,6 +161,29 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 - **Textos del comunicado**: se guardan en `configuracion_sitio` con la clave `seguros`.
 - **Seguridad**: lectura pública solo de planes activos y sus coberturas; la administración requiere rol interno (`fn_es_interno()`).
 
+## 5.3 Minutas y actas
+
+- **Minuta**: se escribe en prosa continua en la pestaña *Minuta*. El botón **Redactar con IA** arma un borrador a partir de la agenda, los acuerdos y la lista de asistentes; el texto se puede editar y queda versionado.
+- **Acta**: al aprobar la minuta se genera automáticamente el acta con IA (Edge Function `ia-sesiones`, modo acta) y se guarda en `actas`. Si la sesión ya tenía acta, se conserva la existente.
+- **Formato del acta**: `ACTA No. XX-AAAA`, tipo de reunión, ASOCIACIÓN SOLIDARISTA DE ASEOLO, párrafo de apertura en estilo notarial, lista de asistencia, invitados, orden del día con el desarrollo y el acuerdo de cada punto, cierre con la hora de finalización y firmas de Presidencia y Secretaría.
+- **Numeración**: correlativo por año (se propone el siguiente número al generar y se puede ajustar).
+- **Descarga**: archivo Word (.docx) con el mismo formato, generado en el navegador.
+- **Seguridad**: RLS solo para roles internos (`fn_es_interno()`); el acta conserva una copia congelada de la lista de asistentes del día.
+
+## 5.4 Calculadora de ahorro
+
+- **Sección pública** `#ahorro` en la portada. Sirve para cualquier objetivo de ahorro, no solo diciembre: se elige el tipo de meta (Navidad, marchamo, viaje, estudios, fondo de emergencias u otra), el monto de la meta (₡100.000–₡5.000.000), el aporte mensual (₡10.000–₡500.000) y los meses de ahorro (3–24).
+- **Resultado**: total estimado al final del plazo, aportes, intereses ganados y barra de avance de la meta con el faltante.
+- **Cálculo**: interés simple devengado por cada depósito según los meses que permanece ahorrado, con una tasa anual de referencia.
+- **Parámetros**: viven en `src/mocks/junta.ts` (`calculadoraAhorroConfig` y `metasAhorro`); el cálculo es informativo y la tasa vigente y las condiciones de retiro las define la Junta Directiva.
+- **Inscripción**: no guarda datos; el botón lleva al formulario de contacto para coordinar el plan con la oficina.
+
+## 5.5 Junta directiva en la portada
+
+- Se lee públicamente de `junta_directiva` solo con `activo = true`, ordenada por `orden` (política `junta_lectura_publica`).
+- Muestra foto, nombre y cargo; si un integrante no tiene foto cargada se usa una imagen predeterminada (`fotoPredeterminadaJunta` en `src/mocks/junta.ts`), nunca un espacio vacío.
+- Se actualiza automáticamente cuando la administración edita los integrantes en el panel.
+
 ## 6. Plan por fases
 
 ### Fase 1 — Base técnica y portada
@@ -178,6 +207,7 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 
 ### Fase 6 — Sesiones y minutas
 - Objetivo: crear sesión, agenda ordenable, minuta en vivo, votaciones y conversión de acuerdos en tareas.
+- Entregable adicional: minuta redactada en prosa con IA y acta oficial generada al aprobar la minuta, guardada en `actas` y descargable en Word.
 
 ### Fase 7 — Backlog
 - Objetivo: Kanban y lista con filtros, comentarios e historial.
