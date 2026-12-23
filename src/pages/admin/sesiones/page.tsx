@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Modal from '@/components/base/Modal';
 import { formatFechaLarga } from '@/lib/format';
+import { REUNION_FIJA } from '@/lib/reunionVirtual';
 import { listarComites, type ComiteFila } from '@/services/adminOrganizacionService';
 import {
   actualizarEstadoSesion,
@@ -34,7 +35,7 @@ const formularioVacio: EntradaSesion = {
   horaInicio: '09:00',
   horaFin: '11:00',
   lugar: '',
-  enlaceVirtual: '',
+  enlaceVirtual: REUNION_FIJA.enlace,
   estado: 'programada',
   quorumRequerido: 5,
   resumen: '',
@@ -290,8 +291,11 @@ export default function AdminSesiones() {
             <Campo etiqueta="Lugar">
               <Entrada value={formulario.lugar} onChange={(evento) => setFormulario({ ...formulario, lugar: evento.target.value })} placeholder="Salón comunal, oficina central…" />
             </Campo>
-            <Campo etiqueta="Enlace virtual">
-              <Entrada value={formulario.enlaceVirtual} onChange={(evento) => setFormulario({ ...formulario, enlaceVirtual: evento.target.value })} placeholder="https://meet..." />
+            <Campo
+              etiqueta="Enlace virtual"
+              ayuda={`Se completa con el Meet fijo de la Junta (${REUNION_FIJA.telefono} · PIN ${REUNION_FIJA.pin}). Cambialo solo si la sesión usa otro enlace.`}
+            >
+              <Entrada value={formulario.enlaceVirtual} onChange={(evento) => setFormulario({ ...formulario, enlaceVirtual: evento.target.value })} placeholder="https://meet.google.com/..." />
             </Campo>
           </div>
 

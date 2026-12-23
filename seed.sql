@@ -192,19 +192,8 @@ insert into public.noticias (
    '30000000-0000-4000-8000-000000000004', '2026-01-12 10:15:00-06', false, 'publicado', 267);
 
 -- ----------------------------------------------------------------------------
--- 8. MENSAJES DE CONTACTO Y CONFIGURACIÓN
+-- 8. CONFIGURACIÓN DEL SITIO
 -- ----------------------------------------------------------------------------
-
-insert into public.mensajes_contacto (id, nombre, email, telefono, asunto, mensaje, estado, asignado_a, notas_internas) values
-  ('44000000-0000-4000-8000-000000000001', 'Randall Céspedes Mora', 'randall.cespedes@correo.cr', '8811-2030', 'Consulta sobre requisitos para asociarse',
-   'Buenas tardes. Trabajo en el sector salud y quisiera saber cuáles son los requisitos para asociarme y cuánto es la cuota mensual. Gracias.',
-   'nuevo', null, null),
-  ('44000000-0000-4000-8000-000000000002', 'Ericka Villalobos', 'ericka.villalobos@correo.cr', '8722-4411', 'Actualización de datos de contacto',
-   'Necesito actualizar mi número de teléfono y mi correo porque cambié de trabajo. ¿Debo ir a la oficina o lo puedo hacer desde el sitio?',
-   'en_proceso', '30000000-0000-4000-8000-000000000005', 'Se le indicó el formulario del área de asociados. Pendiente confirmar cambio.'),
-  ('44000000-0000-4000-8000-000000000003', 'Mario Quesada Solano', 'mario.quesada@correo.cr', '8990-1122', 'Solicitud de charla financiera',
-   'Soy docente y me gustaría coordinar una charla de educación financiera para el personal del centro educativo donde trabajo.',
-   'resuelto', '30000000-0000-4000-8000-000000000002', 'Se coordinó la charla para el 20 de marzo. Caso cerrado.');
 
 insert into public.configuracion_sitio (id, clave, valor, descripcion, es_publica, updated_by) values
   ('45000000-0000-4000-8000-000000000001', 'contacto',
@@ -261,155 +250,15 @@ insert into public.reglas_credito (
    'El monto máximo de emergencia es ₡1.500.000.', 1);
 
 -- ----------------------------------------------------------------------------
--- 10. SESIÓN CON MINUTA, AGENDA, ASISTENTES Y ACUERDOS
+-- 10. SESIONES, MINUTAS Y ACUERDOS
+--     Sin datos de ejemplo: se crean desde el panel de sesiones.
 -- ----------------------------------------------------------------------------
 
-insert into public.sesiones (
-  id, titulo, tipo, comite_id, fecha, hora_inicio, hora_fin, lugar, enlace_virtual,
-  estado, quorum_requerido, resumen, created_by, cerrada_en
-) values
-  ('60000000-0000-4000-8000-000000000001', 'Junta Directiva ordinaria N.° 04-2026',
-   'junta_directiva', null, '2026-11-18', '18:00', '20:15',
-   'Oficinas de ASEOLO, San Isidro de El General', null,
-   'cerrada', 4,
-   'Se revisó el estado del fondo de crédito, se aprobaron dos solicitudes y se ajustó el techo de crédito personal.',
-   '30000000-0000-4000-8000-000000000005', '2026-11-18 20:15:00-06'),
-  ('60000000-0000-4000-8000-000000000002', 'Asamblea General Ordinaria 2026',
-   'asamblea', null, '2027-03-14', '09:00', null,
-   'Salón Comunal de San Isidro de El General', null,
-   'programada', 60, null, '30000000-0000-4000-8000-000000000005', null),
-  ('60000000-0000-4000-8000-000000000003', 'Comité de Crédito · sesión mensual',
-   'comite', '20000000-0000-4000-8000-000000000001', '2026-12-02', '17:00', null,
-   'Videollamada', 'https://meet.google.com/aseolo-credito',
-   'en_curso', 3, null, '30000000-0000-4000-8000-000000000006', null);
-
-insert into public.puntos_agenda (id, sesion_id, orden, titulo, descripcion, notas, ponente, estado_decision) values
-  ('61000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001', 1,
-   'Lectura y aprobación del acta anterior', 'Revisión del acta de la sesión N.° 03-2026.',
-   'Se aprobó sin observaciones.', 'Karla Solís', 'aprobado'),
-  ('61000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000001', 2,
-   'Estado del fondo de crédito', 'Informe de colocación, morosidad y disponibilidad.',
-   'Saldo disponible ₡84.300.000. Morosidad 2,1%.', 'José Pablo Mora', 'aprobado'),
-  ('61000000-0000-4000-8000-000000000003', '60000000-0000-4000-8000-000000000001', 3,
-   'Solicitudes de crédito pendientes', 'Análisis de tres solicitudes presentadas en noviembre.',
-   'Dos aprobadas, una pasa a revisión ampliada por relación cuota/ingreso.', 'Luis Diego Araya', 'aprobado'),
-  ('61000000-0000-4000-8000-000000000004', '60000000-0000-4000-8000-000000000001', 4,
-   'Revisión del techo de crédito personal', 'Propuesta de mantener ₡6.000.000 para 2027.',
-   'Se mantiene el techo actual.', 'Marta Vargas', 'aprobado');
-
-insert into public.asistentes (sesion_id, perfil_id, cargo, tipo, presente) values
-  ('60000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000003', 'Presidenta', 'directivo', true),
-  ('60000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000004', 'Tesorero', 'directivo', true),
-  ('60000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000005', 'Secretaria', 'directivo', true),
-  ('60000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000006', 'Vocal del comité de crédito', 'directivo', true),
-  ('60000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', 'Administrador', 'invitado', false);
-
-insert into public.minutas (id, sesion_id, contenido, version, aprobada, aprobada_por, aprobada_en, editada_por) values
-  ('62000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001',
-   'Acta N.° 04-2026 de la Junta Directiva de ASEOLO, celebrada el 18 de noviembre de 2026 en las oficinas de la asociación, con la participación de cuatro miembros en propiedad.\n\nSe verificó el quórum con cuatro miembros presentes de cinco convocados, y se dio inicio a la sesión a las 18:05.\n\nPunto 1: se aprobó el acta de la sesión anterior sin modificaciones.\n\nPunto 2: el tesorero presentó el estado del fondo de crédito. Al cierre de octubre el saldo disponible es de ₡84.300.000 con una morosidad del 2,1%. La Junta recibió el informe con satisfacción.\n\nPunto 3: se analizaron tres solicitudes. Se aprobaron las solicitudes SC-2026-0005 y SC-2026-0006. La solicitud SC-2026-0007 se mantiene en revisión ampliada porque la cuota supera la relación permitida respecto al ingreso.\n\nPunto 4: se acordó mantener en ₡6.000.000 el techo de crédito personal para 2027.\n\nNo habiendo otros puntos, se cerró la sesión a las 20:15.',
-   1, true, '30000000-0000-4000-8000-000000000003', '2026-11-18 20:10:00-06', '30000000-0000-4000-8000-000000000005');
-
-insert into public.acuerdos (
-  id, sesion_id, punto_agenda_id, texto, estado_decision,
-  votos_a_favor, votos_en_contra, abstenciones, responsable_id, fecha_limite
-) values
-  ('63000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001', '61000000-0000-4000-8000-000000000001',
-   'Aprobar el acta de la sesión ordinaria N.° 03-2026 sin modificaciones.', 'aprobado', 4, 0, 0,
-   '30000000-0000-4000-8000-000000000005', '2026-11-25'),
-  ('63000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000001', '61000000-0000-4000-8000-000000000002',
-   'Solicitar al Comité de Crédito un informe trimestral de morosidad para seguimiento de la Junta.', 'aprobado', 3, 0, 1,
-   '30000000-0000-4000-8000-000000000006', '2026-12-15'),
-  ('63000000-0000-4000-8000-000000000003', '60000000-0000-4000-8000-000000000001', '61000000-0000-4000-8000-000000000003',
-   'Ampliar el plazo de revisión de la solicitud SC-2026-0007 para validar el ingreso declarado.', 'aprobado', 3, 1, 0,
-   '30000000-0000-4000-8000-000000000006', '2026-11-30'),
-  ('63000000-0000-4000-8000-000000000004', '60000000-0000-4000-8000-000000000001', '61000000-0000-4000-8000-000000000004',
-   'Mantener en ₡6.000.000 el monto máximo de crédito personal para el período 2027.', 'aprobado', 4, 0, 0,
-   '30000000-0000-4000-8000-000000000004', '2027-01-15');
-
-insert into public.votaciones (acuerdo_id, perfil_id, tipo_voto, registrado_por) values
-  ('63000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000003', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000004', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000005', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000006', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000004', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000005', 'abstencion', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000006', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000003', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000004', 'en_contra', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000005', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000006', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000003', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000004', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000005', 'a_favor', '30000000-0000-4000-8000-000000000005'),
-  ('63000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000006', 'a_favor', '30000000-0000-4000-8000-000000000005');
-
 -- ----------------------------------------------------------------------------
--- 11. TAREAS, COMENTARIOS E HISTORIAL
+-- 11. TAREAS (se crean desde el panel de tareas)
 -- ----------------------------------------------------------------------------
 
-insert into public.tareas (
-  id, codigo, titulo, descripcion, comite_id, responsable_id, prioridad, estado,
-  fecha_limite, sesion_origen_id, acuerdo_origen_id, etiquetas, orden, created_by
-) values
-  ('64000000-0000-4000-8000-000000000001', 'T-2026-041', 'Enviar informe trimestral de morosidad',
-   'Preparar el informe con corte al 30 de noviembre y presentarlo a la Junta Directiva.',
-   '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000006',
-   'alta', 'en_progreso', '2026-12-15', '60000000-0000-4000-8000-000000000001', '63000000-0000-4000-8000-000000000002',
-   '{"crédito","informe"}', 1, '30000000-0000-4000-8000-000000000005'),
-  ('64000000-0000-4000-8000-000000000002', 'T-2026-042', 'Validar ingreso de la solicitud SC-2026-0007',
-   'Solicitar comprobante de salario y verificar la relación cuota/ingreso antes de decidir.',
-   '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000004',
-   'urgente', 'bloqueado', '2026-11-30', '60000000-0000-4000-8000-000000000001', '63000000-0000-4000-8000-000000000003',
-   '{"crédito","verificación"}', 2, '30000000-0000-4000-8000-000000000005'),
-  ('64000000-0000-4000-8000-000000000003', 'T-2026-043', 'Actualizar el techo de crédito en el sistema',
-   'Cambiar el parámetro monto_maximo del crédito personal a ₡6.000.000 para el período 2027.',
-   '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002',
-   'media', 'pendiente', '2027-01-15', '60000000-0000-4000-8000-000000000001', '63000000-0000-4000-8000-000000000004',
-   '{"configuración","crédito"}', 3, '30000000-0000-4000-8000-000000000005'),
-  ('64000000-0000-4000-8000-000000000004', 'T-2026-044', 'Publicar convocatoria de Asamblea General',
-   'Redactar y publicar la noticia con la convocatoria, agenda y quórum requerido.',
-   '20000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000005',
-   'alta', 'hecho', '2026-02-10', null, null,
-   '{"comunicación","asamblea"}', 4, '30000000-0000-4000-8000-000000000005'),
-  ('64000000-0000-4000-8000-000000000005', 'T-2026-045', 'Coordinar jornada de salud de marzo',
-   'Confirmar con la Clínica San Rafael la fecha y el cupo para 60 personas.',
-   '20000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000001',
-   'media', 'pendiente', '2026-12-20', null, null,
-   '{"bienestar","salud"}', 5, '30000000-0000-4000-8000-000000000001'),
-  ('64000000-0000-4000-8000-000000000006', 'T-2026-046', 'Taller de educación financiera para asociados',
-   'Diseñar el contenido del taller y reservar el espacio para 40 personas.',
-   '20000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000001',
-   'baja', 'pendiente', '2027-01-30', null, null,
-   '{"educación","taller"}', 6, '30000000-0000-4000-8000-000000000001');
-
-update public.acuerdos
-   set tarea_id = '64000000-0000-4000-8000-000000000001'
- where id = '63000000-0000-4000-8000-000000000002';
-
-update public.acuerdos
-   set tarea_id = '64000000-0000-4000-8000-000000000002'
- where id = '63000000-0000-4000-8000-000000000003';
-
-update public.acuerdos
-   set tarea_id = '64000000-0000-4000-8000-000000000003'
- where id = '63000000-0000-4000-8000-000000000004';
-
-insert into public.comentarios_tarea (tarea_id, autor_id, contenido) values
-  ('64000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000004',
-   'Ya tengo los datos de colocación. Falta el detalle de morosidad por tipo de crédito.'),
-  ('64000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000006',
-   'Lo subo mañana antes del mediodía.'),
-  ('64000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000004',
-   'Se envió la solicitud de comprobante el 20 de noviembre. Sin respuesta todavía.'),
-  ('64000000-0000-4000-8000-000000000005', '30000000-0000-4000-8000-000000000001',
-   'La clínica propone el sábado 14 de marzo por la mañana.');
-
-insert into public.historial_tarea (tarea_id, campo, valor_anterior, valor_nuevo, cambiado_por) values
-  ('64000000-0000-4000-8000-000000000001', 'estado', 'pendiente', 'en_progreso', '30000000-0000-4000-8000-000000000006'),
-  ('64000000-0000-4000-8000-000000000002', 'estado', 'pendiente', 'bloqueado', '30000000-0000-4000-8000-000000000004'),
-  ('64000000-0000-4000-8000-000000000004', 'estado', 'en_progreso', 'hecho', '30000000-0000-4000-8000-000000000005');
-
+-- (sin datos de ejemplo)
 -- ----------------------------------------------------------------------------
 -- 12. SIMULACIÓN Y SOLICITUD DE CRÉDITO
 -- ----------------------------------------------------------------------------
@@ -478,18 +327,11 @@ insert into public.bitacora_auditoria (
   ('solicitud_credito', '66000000-0000-4000-8000-000000000001', 'cambio_estado', 'estado',
    '"pendiente"'::jsonb, '"en_revision"'::jsonb, 'Relación cuota/ingreso ajustada. Se solicita comprobante.',
    '30000000-0000-4000-8000-000000000006', 'luis.araya@aseolo.cr', 'miembro_comite'),
-  ('sesion', '60000000-0000-4000-8000-000000000001', 'cambio_estado', 'estado',
-   '"en_curso"'::jsonb, '"cerrada"'::jsonb, null,
-   '30000000-0000-4000-8000-000000000005', 'karla.solis@aseolo.cr', 'secretaria'),
   ('perfil', '30000000-0000-4000-8000-000000000007', 'cambio_estado', 'estado',
    '"inactivo"'::jsonb, '"activo"'::jsonb, 'Reactivación por actualización de ahorro.',
    '30000000-0000-4000-8000-000000000002', 'carlos.jimenez@aseolo.cr', 'administrador');
 
 insert into public.analisis_ia (entidad_tipo, entidad_id, tipo_analisis, modelo, prompt, respuesta, resumen, tokens_usados, solicitado_por) values
-  ('sesion', '60000000-0000-4000-8000-000000000001', 'resumen_minuta', 'gpt-4o-mini',
-   'Resuma la minuta, extraiga los acuerdos y señale riesgos operativos.',
-   '{"resumen": "La Junta aprobó el acta anterior, recibió el informe del fondo de crédito, aprobó dos solicitudes y mantuvo el techo de crédito personal.", "acuerdos_detectados": 4, "riesgos": ["Informe de morosidad pendiente de entrega", "Solicitud en revisión ampliada sin comprobante de ingreso"]}'::jsonb,
-   'Sesión cerrada con cuatro acuerdos aprobados y dos riesgos de seguimiento.', 812, '30000000-0000-4000-8000-000000000003'),
   ('solicitud_credito', '66000000-0000-4000-8000-000000000001', 'analisis_financiero', 'gpt-4o-mini',
    'Analice la capacidad de pago y el cumplimiento de reglas de la solicitud.',
    '{"capacidad_pago": "Cuota representa 10.7% del ingreso declarado.", "semaforo": "amarillo", "observaciones": ["Verificar que el ahorro acumulado se mantenga al día", "El plazo de 36 meses está dentro del máximo permitido"]}'::jsonb,

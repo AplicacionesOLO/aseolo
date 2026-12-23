@@ -164,30 +164,41 @@ function textoMinuta(datos: ReturnType<typeof normalizarDatos>) {
 
   lineas.push('');
   lineas.push('Personas asistentes:');
-  datos.asistentes
-    .filter((persona) => persona.presente)
-    .forEach((persona) => lineas.push(`- ${persona.nombre}${persona.cargo ? ` (${persona.cargo})` : ''}${persona.tipo === 'invitado' ? ' — invitada' : ''}`));
+  const presentes = datos.asistentes.filter((persona) => persona.presente);
+  if (presentes.length === 0) {
+    lineas.push('- No se registró la lista de asistencia.');
+  } else {
+    presentes.forEach((persona) =>
+      lineas.push(`- ${persona.nombre}${persona.cargo ? ` (${persona.cargo})` : ''}${persona.tipo === 'invitado' ? ' — invitada' : ''}`),
+    );
+  }
 
   lineas.push('');
-  lineas.push('Orden del día y desarrollo:');
-  datos.puntos.forEach((punto) => {
-    lineas.push(`${punto.orden}. ${punto.titulo}`);
-    if (punto.descripcion) lineas.push(`   Desarrollo: ${punto.descripcion}`);
-    if (punto.ponente) lineas.push(`   Presenta: ${punto.ponente}`);
-  });
+  if (datos.puntos.length > 0) {
+    lineas.push('Orden del día y desarrollo:');
+    datos.puntos.forEach((punto) => {
+      lineas.push(`${punto.orden}. ${punto.titulo}`);
+      if (punto.descripcion) lineas.push(`   Desarrollo: ${punto.descripcion}`);
+      if (punto.ponente) lineas.push(`   Presenta: ${punto.ponente}`);
+    });
+  } else {
+    lineas.push('Orden del día: la sesión no tiene agenda previa cargada.');
+  }
 
+  lineas.push('');
   if (datos.acuerdos.length > 0) {
-    lineas.push('');
     lineas.push('Acuerdos registrados:');
     datos.acuerdos.forEach((acuerdo) => {
       const votos = `A favor: ${acuerdo.votosAFavor}, en contra: ${acuerdo.votosEnContra}, abstenciones: ${acuerdo.abstenciones}.`;
       lineas.push(`- ${acuerdo.texto} (${acuerdo.estadoDecision}). ${votos}`);
     });
+  } else {
+    lineas.push('Acuerdos registrados: ninguno cargado en el módulo de acuerdos.');
   }
 
   if (datos.minuta) {
     lineas.push('');
-    lineas.push('Minuta redactada hasta ahora (usala como base para el acta):');
+    lineas.push('Texto base redactado hasta ahora (usalo como base, sin copiarlo literalmente):');
     lineas.push(datos.minuta);
   }
 
@@ -235,11 +246,16 @@ function construirActa(crudo: Record<string, unknown>, datos: ReturnType<typeof 
     acuerdo: '',
   }));
 
+  const respaldo =
+    resumenPuntos.length > 0
+      ? resumenPuntos
+      : [{ titulo: datos.titulo || 'Desarrollo de la sesión', desarrollo: datos.resumen, acuerdo: '' }];
+
   return {
     numero: limpiarTexto(crudo.numero) || datos.numeroActa,
     tipoReunion: limpiarTexto(crudo.tipoReunion).toUpperCase() || (datos.tipo === 'asamblea' ? 'ASAMBLEA GENERAL' : datos.tipo === 'comite' ? 'SESIÓN DE COMITÉ' : 'REUNIÓN ORDINARIA'),
     encabezado: limpiarTexto(crudo.encabezado),
-    ordenDia: ordenDia.length > 0 ? ordenDia : resumenPuntos,
+    ordenDia: ordenDia.length > 0 ? ordenDia : respaldo,
     cierre: limpiarTexto(crudo.cierre),
     firmas: firmas.length > 0 ? firmas : [{ cargo: 'Presidente', nombre: '' }, { cargo: 'Secretaria', nombre: '' }],
   };
@@ -287,14 +303,19 @@ Deno.serve(async (req) => {
   const modo = cuerpo?.modo === 'minuta' ? 'minuta' : 'acta';
   const datos = normalizarDatos(cuerpo?.datos ?? {});
 
-  if (datos.puntos.length === 0 && datos.acuerdos.length === 0 && datos.minuta === '') {
-    return json({ error: 'La sesión no tiene agenda, acuerdos ni minuta para trabajar.' }, 400);
+  if (!datos.titulo && !datos.fecha) {
+    return json({ error: 'Faltan los datos básicos de la sesión para redactar el documento.' }, 400);
   }
 
   try {
     if (modo === 'minuta') {
-      const sistema = `Sos el secretario de actas de la Asociación Solidarista de ASEOLO, en Costa Rica. Redactás minutas en prosa continua, con párrafos bien unidos, sin listas ni numeración, sin markdown. ${REGLAS_ESTILO} Devolvés únicamente un JSON con la forma {"contenido": "texto completo de la minuta"}.`;
-      const usuario = `Redactá la minuta de la sesión con los datos de abajo. Debe ser prosa continua de entre tres y siete párrafos: primero la apertura y la hora, luego el desarrollo de cada punto del orden del día explicando lo discutido, después los acuerdos adoptados con su votación cuando exista, y al final el cierre con la hora de finalización. No repitas los nombres de las personas en una lista; mencionálas de forma natural dentro del texto.
+      const sistema = `Sos el secretario de actas de la Asociación Solidarista de ASEOLO, en Costa Rica. Redactás minutas en prosa continua, con párrafos bien unidos, sin listas ni numeración, sin markdown. ${REGLAS_ESTILO} La sesión puede no tener agenda ni acuerdos cargados: en ese caso redactás con el título, el resumen y la asistencia, sin inventar decisiones. Devolvés únicamente un JSON con la forma {"contenido": "texto completo de la minuta"}.`;
+      const usuario = `Redactá la minuta de la sesión con los datos de abajo. Debe ser prosa continua de entre tres y siete párrafos: primero la apertura y la hora, luego el desarrollo de cada punto del orden del día explicando lo discutido, después los acuerdos adoptados con su votación cuando exista, y al final el cierre con la hora de finalización.
+
+Reglas:
+1. Si hay agenda cargada, desarrollá cada punto en el orden recibido.
+2. Si NO hay agenda cargada, ordená la minuta con los temas que aparezcan en el resumen previo o en el texto base. Si no hay información suficiente, dejá constancia de la apertura, la asistencia, el objeto de la sesión y el cierre, sin inventar temas, acuerdos, montos ni decisiones.
+3. Mencioná a las personas de forma natural dentro del texto, sin listas de nombres.
 
 DATOS DE LA SESIÓN:
 ${textoMinuta(datos)}`;
@@ -305,7 +326,7 @@ ${textoMinuta(datos)}`;
       return json({ ok: true, modo, contenido });
     }
 
-    const sistema = `Sos el secretario de actas de la Asociación Solidarista de ASEOLO, en Costa Rica. Redactás actas formales siguiendo exactamente el formato institucional. ${REGLAS_ESTILO}
+    const sistema = `Sos el secretario de actas de la Asociación Solidarista de ASEOLO, en Costa Rica. Redactás actas formales siguiendo exactamente el formato institucional. ${REGLAS_ESTILO} La sesión puede no tener agenda ni acuerdos cargados: en ese caso reconstruís el orden del día y los acuerdos a partir de la minuta redactada, sin inventar datos que no aparezcan.
 
 FORMATO DE REFERENCIA (respetá el orden y el tono, no el contenido):
 ${REFERENCIA}
@@ -317,19 +338,22 @@ Devolvés únicamente un JSON con esta forma:
 1. "numero" debe ser exactamente "${datos.numeroActa}" cuando venga indicado.
 2. "tipoReunion" en mayúsculas: REUNIÓN ORDINARIA, REUNIÓN EXTRAORDINARIA, ASAMBLEA GENERAL o SESIÓN DE COMITÉ, según el tipo de sesión.
 3. "encabezado" es un solo párrafo que empieza con "En la ciudad de ${datos.ciudad}, a las ..." e indica el día, el mes y el año en letras, el tipo de sesión y la convocatoria conforme a los estatutos. Usá la hora de inicio real de la sesión.
-4. "ordenDia" debe traer un elemento por cada punto del orden del día, en el mismo orden y con el mismo título. "desarrollo" explica en tercera persona lo discutido y presentado. "acuerdo" empieza con "Acuerdo: " y describe la decisión, la votación (por ejemplo "con ocho de nueve votos") y quién da seguimiento. Si un punto no tuvo acuerdo, dejá "acuerdo" vacío.
-5. "cierre" es un párrafo que empieza con "Sin más asuntos que tratar, se da por finalizada la sesión al ser las ..." usando la hora de finalización real.
-6. "firmas" solo incluye Presidente y Secretaria, con el nombre que aparezca en la lista de asistentes.
-7. Basate en la minuta redactada: el acta debe respetar sus acuerdos y no agregar información nueva.
+4. "ordenDia": si hay puntos cargados, un elemento por cada punto, en el mismo orden y con el mismo título. Si NO hay puntos cargados, reconstruí el orden del día a partir de los temas tratados en la minuta, con un título breve por tema. Si tampoco hay minuta, usá un único punto general titulado como la sesión.
+5. "desarrollo" explica en tercera persona lo discutido y presentado. "acuerdo" empieza con "Acuerdo: " y describe la decisión, la votación (por ejemplo "con ocho de nueve votos") y quién da seguimiento. Si no hay acuerdos registrados en el módulo, extraé de la minuta las decisiones adoptadas y redactalas como acuerdo. Si no hubo decisiones, dejá "acuerdo" vacío. Nunca inventes acuerdos, votaciones ni montos que no estén en la información recibida.
+6. "cierre" es un párrafo que empieza con "Sin más asuntos que tratar, se da por finalizada la sesión al ser las ..." usando la hora de finalización real.
+7. "firmas" solo incluye Presidente y Secretaria, con el nombre que aparezca en la lista de asistentes.
+8. El acta debe respetar los acuerdos de la minuta y no agregar información nueva.
 
 DATOS DE LA SESIÓN:
 ${textoMinuta(datos)}`;
 
     const resultado = await llamarOpenAI(clave, sistema, usuario);
-    const acta = construirActa(resultado as Record<string, unknown>, datos);
-    if (!acta.encabezado && acta.ordenDia.length === 0) {
+    const crudo = (resultado ?? {}) as Record<string, unknown>;
+    const sinContenido = !limpiarTexto(crudo.encabezado) && !limpiarTexto(crudo.cierre) && !Array.isArray(crudo.ordenDia);
+    if (sinContenido) {
       return json({ error: 'La IA no devolvió el acta completa. Intentá de nuevo.' }, 502);
     }
+    const acta = construirActa(crudo, datos);
     return json({ ok: true, modo, acta });
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : 'No pudimos generar el documento.';

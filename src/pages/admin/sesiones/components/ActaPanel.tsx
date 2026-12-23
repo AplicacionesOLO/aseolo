@@ -86,7 +86,14 @@ export default function ActaPanel({
       setBorrador(redactada);
       setAsistentesBorrador(listaAsistentesActa(asistentes));
       setEditando(true);
-      setExito('Acta redactada por la IA. Revisá el texto, ajustá lo necesario y guardala para registrarla.');
+      const sinInsumos = !minutaTexto && puntos.length === 0 && acuerdos.length === 0;
+      setExito(
+        sinInsumos
+          ? 'Acta redactada como borrador general. La sesión no tenía agenda, acuerdos ni minuta: revisá y completá el texto antes de guardarla.'
+          : acuerdos.length === 0 && minutaTexto
+            ? 'Acta redactada por la IA. Los acuerdos se tomaron del texto de la minuta. Revisalos y guardá el acta.'
+            : 'Acta redactada por la IA. Revisá el texto, ajustá lo necesario y guardala para registrarla.',
+      );
     } catch (errorCapturado) {
       console.error(errorCapturado);
       setError(errorCapturado instanceof Error ? errorCapturado.message : 'No pudimos generar el acta.');
@@ -138,6 +145,8 @@ export default function ActaPanel({
 
   if (cargando) return <Cargando texto="Consultando el acta…" />;
 
+  const chipInsumo = 'rounded-full bg-background-100 px-2.5 py-1';
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -163,8 +172,9 @@ export default function ActaPanel({
             {acta ? <span className="text-[11px] text-foreground-500">Actualizada el {formatFechaLarga(acta.actualizadaEn)}</span> : null}
           </div>
           <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-foreground-600">
-            El acta se redacta con IA a partir de la minuta en prosa, la agenda y los acuerdos de la sesión. Podés editar el texto,
-            guardarlo en la base de datos y descargarlo en Word.
+            El acta se redacta con IA. Usa la agenda y los acuerdos si están cargados; si la sesión no tiene agenda previa,
+            reconstruye el orden del día y toma los acuerdos directamente de la minuta. Podés editar el texto, guardarlo y
+            descargarlo en Word.
           </p>
         </div>
 
@@ -202,19 +212,33 @@ export default function ActaPanel({
         <div className="space-y-3">
           <EstadoVacio
             titulo="Esta sesión todavía no tiene acta"
-            mensaje={
-              minutaTexto
-                ? 'Generá el acta con IA: se armará con la minuta, la agenda y los acuerdos registrados.'
-                : 'Primero redactá la minuta en la pestaña anterior. Cuando esté lista, el acta se puede generar con IA.'
-            }
+            mensaje="Generala con IA en cualquier momento: la agenda previa es opcional y los acuerdos se completan con lo que diga la minuta. El resultado queda como borrador editable antes de guardarse."
             icono="ri-file-text-line"
           />
-          {!minutaTexto ? (
-            <p className="text-center text-[11px] text-foreground-500">
-              <i className="ri-information-line mr-1 align-middle" aria-hidden="true" />
-              El acta toma como base el texto de la minuta para no cambiar los acuerdos aprobados.
-            </p>
-          ) : null}
+          <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-foreground-600">
+            <span className={chipInsumo}>
+              <i className="ri-list-ordered mr-1 align-middle text-xs" aria-hidden="true" />
+              Agenda: {puntos.length > 0 ? `${puntos.length} puntos` : 'opcional'}
+            </span>
+            <span className={chipInsumo}>
+              <i className="ri-file-text-line mr-1 align-middle text-xs" aria-hidden="true" />
+              Acuerdos: {acuerdos.length > 0 ? acuerdos.length : minutaTexto ? 'desde la minuta' : 'sin registrar'}
+            </span>
+            <span className={chipInsumo}>
+              <i className="ri-quill-pen-line mr-1 align-middle text-xs" aria-hidden="true" />
+              Minuta: {minutaTexto ? 'redactada' : 'sin redactar'}
+            </span>
+            {sesion.resumen ? (
+              <span className={chipInsumo}>
+                <i className="ri-sticky-note-line mr-1 align-middle text-xs" aria-hidden="true" />
+                Resumen: sí
+              </span>
+            ) : null}
+          </div>
+          <p className="text-center text-[11px] text-foreground-500">
+            <i className="ri-information-line mr-1 align-middle" aria-hidden="true" />
+            Si falta información, el acta se genera como borrador general y siempre podés completarla en el editor.
+          </p>
         </div>
       ) : (
         <>

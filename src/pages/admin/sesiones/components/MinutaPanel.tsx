@@ -92,7 +92,7 @@ export default function MinutaPanel({
     setError('');
     setExito('');
     try {
-      const datos = construirDatosIa({ sesion, puntos, acuerdos, asistentes, minuta: '', numeroActa: '' });
+      const datos = construirDatosIa({ sesion, puntos, acuerdos, asistentes, minuta: contenido.trim(), numeroActa: '' });
       const texto = await redactarMinutaConIa(datos);
       setContenido(texto);
       setExito('Borrador redactado en prosa. Revisalo y guardá los cambios.');
@@ -185,7 +185,8 @@ export default function MinutaPanel({
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-[11px] leading-relaxed text-foreground-500">
-          La minuta se escribe en prosa continua. La IA usa la agenda y los acuerdos registrados.
+          La minuta se escribe en prosa continua. La agenda previa es opcional: la IA usa la agenda, los acuerdos, el resumen y la
+          asistencia registrada.
         </p>
         <BotonSecundario
           type="button"

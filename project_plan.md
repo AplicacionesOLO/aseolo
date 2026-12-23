@@ -163,11 +163,13 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 
 ## 5.3 Minutas y actas
 
-- **Minuta**: se escribe en prosa continua en la pestaña *Minuta*. El botón **Redactar con IA** arma un borrador a partir de la agenda, los acuerdos y la lista de asistentes; el texto se puede editar y queda versionado.
-- **Acta**: al aprobar la minuta se genera automáticamente el acta con IA (Edge Function `ia-sesiones`, modo acta) y se guarda en `actas`. Si la sesión ya tenía acta, se conserva la existente.
+- **Minuta**: se escribe en prosa continua en la pestaña *Minuta*. El botón **Redactar con IA** arma un borrador a partir de la agenda, los acuerdos, el resumen y la lista de asistentes; el texto se puede editar y queda versionado.
+- **Agenda previa opcional**: la sesión puede no tener agenda ni acuerdos cargados. En ese caso la IA redacta con el título, el resumen y la asistencia, y al generar el acta reconstruye el orden del día a partir de la minuta y toma de ella los acuerdos que no estén registrados en el módulo. Si no hay información suficiente, el resultado queda como borrador general editable.
+- **Acta**: al aprobar la minuta se genera automáticamente el acta con IA (Edge Function `ia-sesiones`, modo acta) y se guarda en `actas`. Si la sesión ya tenía acta, se conserva la existente. También se puede generar manualmente desde la pestaña *Acta*, que muestra con qué insumos cuenta la sesión (agenda, acuerdos, minuta y resumen).
 - **Formato del acta**: `ACTA No. XX-AAAA`, tipo de reunión, ASOCIACIÓN SOLIDARISTA DE ASEOLO, párrafo de apertura en estilo notarial, lista de asistencia, invitados, orden del día con el desarrollo y el acuerdo de cada punto, cierre con la hora de finalización y firmas de Presidencia y Secretaría.
 - **Numeración**: correlativo por año (se propone el siguiente número al generar y se puede ajustar).
 - **Descarga**: archivo Word (.docx) con el mismo formato, generado en el navegador.
+- **Videollamada fija de la Junta**: Google Meet `https://meet.google.com/eak-ofgs-awk`, con marcación al +506 4010 2450 (PIN 754 825 244 3028) y números alternos. Es el enlace por defecto de las sesiones nuevas y el detalle de la sesión muestra el enlace, la zona horaria y las opciones de marcación. Los datos viven en `src/lib/reunionVirtual.ts`.
 - **Seguridad**: RLS solo para roles internos (`fn_es_interno()`); el acta conserva una copia congelada de la lista de asistentes del día.
 
 ## 5.4 Calculadora de ahorro

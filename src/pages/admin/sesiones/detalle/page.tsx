@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatFechaLarga } from '@/lib/format';
+import { REUNION_FIJA, esReunionFija } from '@/lib/reunionVirtual';
 import { useAuth } from '@/hooks/useAuth';
 import { listarComites, listarPerfilesAdmin, type ComiteFila, type PerfilAdmin } from '@/services/adminOrganizacionService';
 import {
@@ -154,10 +155,37 @@ export default function AdminSesionDetalle() {
         </div>
         {sesion.resumen ? <p className="mt-3 max-w-3xl text-sm leading-relaxed text-background-50/70">{sesion.resumen}</p> : null}
         {sesion.enlaceVirtual ? (
-          <a href={sesion.enlaceVirtual} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-background-50/10 px-3 py-1.5 text-xs font-semibold text-background-50/80 hover:bg-background-50/20">
-            <i className="ri-vidicon-line text-sm" aria-hidden="true" />
-            Enlace virtual
-          </a>
+          <div className="mt-3 rounded-xl border border-background-50/10 bg-background-50/5 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={sesion.enlaceVirtual}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-background-50/10 px-3 py-1.5 text-xs font-semibold text-background-50/90 transition-colors hover:bg-background-50/20"
+              >
+                <i className="ri-vidicon-line text-sm" aria-hidden="true" />
+                Entrar a la videollamada
+              </a>
+              <span className="text-[11px] text-background-50/60">{REUNION_FIJA.zonaHoraria}</span>
+            </div>
+            {esReunionFija(sesion.enlaceVirtual) ? (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-background-50/70">
+                <span className="flex items-center gap-1">
+                  <i className="ri-phone-line text-sm" aria-hidden="true" />
+                  {REUNION_FIJA.telefono} · PIN {REUNION_FIJA.pin}#
+                </span>
+                <a
+                  href={REUNION_FIJA.masNumeros}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex cursor-pointer items-center gap-1 font-semibold underline decoration-background-50/30 underline-offset-2 hover:text-background-50"
+                >
+                  <i className="ri-links-line text-sm" aria-hidden="true" />
+                  Más números de teléfono
+                </a>
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
