@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AcuerdoFila, AsistenteFila, MinutaFila, PuntoAgenda, SesionFila } from '@/services/adminSesionesService';
 import {
   anioDe,
+  asistentesDelActa,
   construirDatosIa,
   firmasConJunta,
   firmasDeJunta,
@@ -59,9 +60,8 @@ export default function ActaPanel({
     if (acta) return firmasConJunta(acta, junta, { preferirJunta: true });
     return null;
   }, [borrador, acta, junta]);
-  const asistentesVista = borrador
-    ? asistentesBorrador ?? acta?.asistentes ?? asistentesSnapshot
-    : acta?.asistentes ?? asistentesSnapshot;
+  const asistentesActa = useMemo(() => asistentesDelActa(acta, asistentesSnapshot), [acta, asistentesSnapshot]);
+  const asistentesVista = borrador ? asistentesBorrador ?? asistentesActa : asistentesActa;
 
   useEffect(() => {
     let activo = true;
@@ -109,8 +109,8 @@ export default function ActaPanel({
       const firmasJunta = await firmasDeJunta().catch(() => junta);
       setJunta(firmasJunta);
       const redactada = await generarActaConIa(datos);
-      setBorrador(firmasConJunta(redactada, firmasJunta));
-      setAsistentesBorrador(listaAsistentesActa(asistentes));
+      setBorrador(firmasConJunta(redactada.estructura, firmasJunta, { preferirJunta: true }));
+      setAsistentesBorrador(redactada.asistentes.length > 0 ? redactada.asistentes : listaAsistentesActa(asistentes));
       setEditando(true);
       const sinInsumos = !minutaTexto && puntos.length === 0 && acuerdos.length === 0;
       setExito(
@@ -307,7 +307,7 @@ export default function ActaPanel({
           </div>
 
           {editando ? (
-            <ActaEditor estructura={estructura} onChange={setBorrador} />
+            <ActaEditor estructura={estructura} asistentes={asistentesVista} onChange={setBorrador} onAsistentesChange={setAsistentesBorrador} />
           ) : (
             <ActaVista estructura={estructura} asistentes={asistentesVista} />
           )}

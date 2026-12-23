@@ -283,6 +283,7 @@ function construirActa(crudo: Record<string, unknown>, datos: ReturnType<typeof 
     numero: limpiarTexto(crudo.numero) || datos.numeroActa,
     tipoReunion: limpiarTexto(crudo.tipoReunion).toUpperCase() || (datos.tipo === 'asamblea' ? 'ASAMBLEA GENERAL' : datos.tipo === 'comite' ? 'SESIÓN DE COMITÉ' : 'REUNIÓN ORDINARIA'),
     encabezado: limpiarTexto(crudo.encabezado),
+    asistentes: datos.asistentes,
     ordenDia: ordenDia.length > 0 ? ordenDia : respaldo,
     cierre: recortarParrafo(limpiarParrafos(crudo.cierre), LIMITE_CIERRE),
     firmas: firmas.length > 0 ? firmas : [{ cargo: 'Presidente', nombre: '' }, { cargo: 'Secretaria', nombre: '' }],
@@ -362,7 +363,7 @@ ${textoMinuta(datos)}`;
 
     const sistema = `Sos el secretario de actas de la Asociación Solidarista de ASEOLO, en Costa Rica. Redactás actas formales siguiendo exactamente el formato institucional. ${REGLAS_ESTILO} La sesión puede no tener agenda ni acuerdos cargados: en ese caso reconstruís el orden del día y los acuerdos a partir de la minuta redactada, sin inventar datos que no aparezcan.
 
-El acta es breve y sobria: cada punto se resuelve en un párrafo de desarrollo de dos a cuatro oraciones y, si hubo decisión, un párrafo de acuerdo de una a tres oraciones. No repetís en el acuerdo lo que ya dice el desarrollo, no resumís la asistencia dentro del texto y no agregás frases de relleno.
+El acta es breve y sobria: cada punto se resuelve en un párrafo de desarrollo de dos a cuatro oraciones y, si hubo decisión, un párrafo de acuerdo de una a tres oraciones. No repetís en el acuerdo lo que ya dice el desarrollo, no resumís la asistencia dentro del texto y no agregás frases de relleno. La lista de asistencia no forma parte del JSON: el sistema la agrega automáticamente con las personas marcadas como presentes.
 
 FORMATO DE REFERENCIA (respetá el orden y el tono, no el contenido):
 ${REFERENCIA}
@@ -380,6 +381,7 @@ Devolvés únicamente un JSON con esta forma:
 7. "cierre": un solo párrafo breve (máximo ${LIMITE_CIERRE} caracteres) que empieza con "Sin más asuntos que tratar, se da por finalizada la sesión al ser las ..." usando la hora de finalización real.
 8. "firmas" solo incluye Presidente y Secretaria, con el nombre que aparezca en la lista de asistentes.
 9. El acta debe respetar los acuerdos de la minuta, no agregar información nueva y no exceder en total unas 700 palabras.
+10. No escribas la lista de asistencia dentro del JSON ni la menciones como lista en el encabezado: se agrega sola con la asistencia real.
 
 DATOS DE LA SESIÓN:
 ${textoMinuta(datos)}`;

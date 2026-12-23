@@ -330,10 +330,28 @@ async function invocarFuncion(cuerpo: Record<string, unknown>): Promise<Fila> {
   return objeto;
 }
 
-/** Pide a la IA el acta completa en el formato institucional. */
-export async function generarActaConIa(datos: DatosIa): Promise<ActaEstructura> {
+/**
+ * Pide a la IA el acta completa en el formato institucional.
+ * Devuelve también la lista de asistencia con la que se redactó, para que el acta
+ * siempre muestre a las personas presentes aunque la respuesta de la IA no la traiga.
+ */
+export async function generarActaConIa(datos: DatosIa): Promise<{ estructura: ActaEstructura; asistentes: ActaAsistente[] }> {
   const respuesta = await invocarFuncion({ modo: 'acta', datos });
-  return acortarEstructura(normalizarEstructura(respuesta.acta, datos.numeroActa));
+  const crudo = respuesta.acta as Fila | undefined;
+  const estructura = acortarEstructura(normalizarEstructura(crudo, datos.numeroActa));
+  const asistentesIa = normalizarAsistentes(crudo?.asistentes);
+  const asistentes = asistentesIa.length > 0 ? asistentesIa : datos.asistentes;
+  return { estructura, asistentes };
+}
+
+/**
+ * Lista de asistencia que se muestra en el acta: la guardada cuando tiene nombres
+ * y, si está vacía, la asistencia registrada hoy en la sesión.
+ */
+export function asistentesDelActa(acta: ActaRegistro | null, respaldo: ActaAsistente[]): ActaAsistente[] {
+  const guardados = acta?.asistentes ?? [];
+  const conNombre = guardados.filter((persona) => persona.nombre.trim() !== '');
+  return conNombre.length > 0 ? guardados : respaldo;
 }
 
 const LIMITE_DESARROLLO = 520;

@@ -139,8 +139,9 @@ export default function MinutaPanel({
       const datos = construirDatosIa({ sesion, puntos, acuerdos, asistentes, minuta: textoMinuta, numeroActa: numero });
       const firmasJunta = await firmasDeJunta().catch(() => junta);
       setJunta(firmasJunta);
-      const estructura = firmasConJunta(await generarActaConIa(datos), firmasJunta);
-      const asistentesActa = listaAsistentesActa(asistentes);
+      const redactada = await generarActaConIa(datos);
+      const estructura = firmasConJunta(redactada.estructura, firmasJunta);
+      const asistentesActa = redactada.asistentes.length > 0 ? redactada.asistentes : listaAsistentesActa(asistentes);
       const registro = await guardarActa({
         sesionId,
         estructura,
