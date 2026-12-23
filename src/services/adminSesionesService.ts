@@ -84,6 +84,12 @@ function texto(valor: unknown, porDefecto = ''): string {
   return valor === null || valor === undefined ? porDefecto : String(valor);
 }
 
+/** Vista previa de una línea de la minuta, sin saltos de línea ni espacios repetidos. */
+function extractoMinuta(contenido: string): string {
+  const plano = contenido.replace(/\s+/g, ' ').trim();
+  return plano.length > 140 ? `${plano.slice(0, 140)}…` : plano;
+}
+
 function tipoSesion(valor: unknown): TipoSesion {
   return valor === 'asamblea' || valor === 'comite' ? valor : 'junta_directiva';
 }
@@ -315,7 +321,7 @@ export async function listarMinutasJunta(): Promise<MinutaListado[]> {
       version: aNumero(minuta?.version, 1),
       aprobada: Boolean(minuta?.aprobada),
       aprobadaEn: (minuta?.aprobada_en as string | null) ?? null,
-      extracto: contenido.length > 140 ? `${contenido.slice(0, 140)}…` : contenido,
+      extracto: extractoMinuta(contenido),
       acuerdosTotal: acuerdosTotal.get(sesion.id) ?? 0,
       acuerdosConTarea: acuerdosConTarea.get(sesion.id) ?? 0,
     };

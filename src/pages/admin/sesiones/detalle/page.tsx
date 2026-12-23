@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatFechaLarga } from '@/lib/format';
+import { detalleError } from '@/lib/texto';
 import { REUNION_FIJA, esReunionFija } from '@/lib/reunionVirtual';
 import { useAuth } from '@/hooks/useAuth';
 import { listarComites, listarPerfilesAdmin, type ComiteFila, type PerfilAdmin } from '@/services/adminOrganizacionService';
@@ -89,7 +90,7 @@ export default function AdminSesionDetalle() {
       await cargar();
     } catch (errorCapturado) {
       console.error(errorCapturado);
-      setError('No pudimos actualizar el estado de la sesión.');
+      setError(`No pudimos actualizar el estado de la sesión. ${detalleError(errorCapturado)}`.trim());
     } finally {
       setCambiandoEstado(false);
     }

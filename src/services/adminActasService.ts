@@ -257,10 +257,37 @@ export async function generarActaConIa(datos: DatosIa): Promise<ActaEstructura> 
   return normalizarEstructura(respuesta.acta, datos.numeroActa);
 }
 
-/** Pide a la IA un borrador de minuta en prosa continua. */
+/**
+ * Deja la minuta ordenada en párrafos: respeta los que trae el texto y, si la IA
+ * devolvió todo en un solo bloque, agrupa las oraciones en párrafos legibles.
+ */
+export function formatearParrafosMinuta(valor: string): string {
+  const normalizado = valor.replace(/\r\n?/g, '\n');
+  const lineas = normalizado.split('\n').map((linea) => linea.replace(/[ \t\u00a0]+/g, ' ').trim());
+  const conParrafos = lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (conParrafos.includes('\n')) return conParrafos;
+  if (!conParrafos) return '';
+
+  const oraciones = conParrafos.match(/[^.!?]+[.!?]+["'»”)]*\s*/g) ?? [conParrafos];
+  const parrafos: string[] = [];
+  let actual = '';
+  oraciones.forEach((oracion, indice) => {
+    actual = `${actual}${oracion.trim()} `;
+    const cierraBloque = (indice + 1) % 3 === 0;
+    if (cierraBloque) {
+      parrafos.push(actual.trim());
+      actual = '';
+    }
+  });
+  const resto = actual.trim();
+  if (resto) parrafos.push(resto);
+  return parrafos.filter((parrafo) => parrafo !== '').join('\n\n');
+}
+
+/** Pide a la IA un borrador de minuta en prosa dividida en párrafos. */
 export async function redactarMinutaConIa(datos: DatosIa): Promise<string> {
   const respuesta = await invocarFuncion({ modo: 'minuta', datos });
-  const contenido = texto(respuesta.contenido).trim();
+  const contenido = formatearParrafosMinuta(texto(respuesta.contenido));
   if (!contenido) throw new Error('La IA no devolvió la minuta.');
   return contenido;
 }

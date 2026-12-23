@@ -707,6 +707,7 @@ declare
   v_actor uuid := public.fn_perfil_actual();
   v_email text;
   v_entidad text;
+  v_comentario text;
 begin
   v_entidad := case tg_table_name
     when 'solicitudes_credito' then 'solicitud_credito'
@@ -716,6 +717,11 @@ begin
   end;
 
   if new.estado is distinct from old.estado then
+    v_comentario := null;
+    if tg_table_name = 'solicitudes_credito' then
+      v_comentario := new.comentario_decision;
+    end if;
+
     select email into v_email from public.perfiles where id = v_actor;
     insert into public.bitacora_auditoria (
       entidad_tipo, entidad_id, accion, campo, valor_anterior, valor_nuevo,
@@ -727,10 +733,7 @@ begin
       'estado',
       to_jsonb(old.estado::text),
       to_jsonb(new.estado::text),
-      case tg_table_name
-        when 'solicitudes_credito' then new.comentario_decision
-        else null
-      end,
+      v_comentario,
       v_actor,
       v_email
     );

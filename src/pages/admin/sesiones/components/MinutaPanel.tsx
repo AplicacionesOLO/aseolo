@@ -11,6 +11,7 @@ import {
 import {
   anioDe,
   construirDatosIa,
+  formatearParrafosMinuta,
   generarActaConIa,
   guardarActa,
   listaAsistentesActa,
@@ -53,7 +54,7 @@ export default function MinutaPanel({
   const sesionId = sesion.id;
 
   useEffect(() => {
-    setContenido(minuta?.contenido ?? '');
+    setContenido(formatearParrafosMinuta(minuta?.contenido ?? ''));
   }, [minuta]);
 
   useEffect(() => {
@@ -185,8 +186,8 @@ export default function MinutaPanel({
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-[11px] leading-relaxed text-foreground-500">
-          La minuta se escribe en prosa continua. La agenda previa es opcional: la IA usa la agenda, los acuerdos, el resumen y la
-          asistencia registrada.
+          La minuta se escribe en párrafos separados por una línea en blanco. La agenda previa es opcional: la IA usa la agenda, los
+          acuerdos, el resumen y la asistencia registrada.
         </p>
         <BotonSecundario
           type="button"
@@ -203,7 +204,7 @@ export default function MinutaPanel({
         rows={16}
         value={contenido}
         onChange={(evento) => setContenido(evento.target.value)}
-        placeholder={'Escribí la minuta de la sesión.\n\nPodés separar los párrafos con una línea en blanco.'}
+        placeholder={'Escribí la minuta de la sesión.\n\nSepará cada asunto con una línea en blanco para que quede ordenada en párrafos.'}
         className="font-body leading-relaxed"
       />
 

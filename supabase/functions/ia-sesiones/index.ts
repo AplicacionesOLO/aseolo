@@ -209,6 +209,18 @@ function limpiarTexto(valor: unknown): string {
   return typeof valor === 'string' ? valor.replace(/\s+/g, ' ').trim() : '';
 }
 
+/** Conserva los saltos de línea: limpia espacios dentro de cada párrafo y deja una línea en blanco entre párrafos. */
+function limpiarParrafos(valor: unknown): string {
+  if (typeof valor !== 'string') return '';
+  return valor
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((linea) => linea.replace(/[ \t\u00a0]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function construirActa(crudo: Record<string, unknown>, datos: ReturnType<typeof normalizarDatos>) {
   const ordenDiaCrudo = Array.isArray(crudo.ordenDia) ? crudo.ordenDia : [];
   const ordenDia = ordenDiaCrudo
@@ -216,8 +228,8 @@ function construirActa(crudo: Record<string, unknown>, datos: ReturnType<typeof 
       const fila = (item ?? {}) as Record<string, unknown>;
       return {
         titulo: limpiarTexto(fila.titulo),
-        desarrollo: limpiarTexto(fila.desarrollo),
-        acuerdo: limpiarTexto(fila.acuerdo),
+        desarrollo: limpiarParrafos(fila.desarrollo),
+        acuerdo: limpiarParrafos(fila.acuerdo),
       };
     })
     .filter((item) => item.titulo !== '' || item.desarrollo !== '' || item.acuerdo !== '');
@@ -256,7 +268,7 @@ function construirActa(crudo: Record<string, unknown>, datos: ReturnType<typeof 
     tipoReunion: limpiarTexto(crudo.tipoReunion).toUpperCase() || (datos.tipo === 'asamblea' ? 'ASAMBLEA GENERAL' : datos.tipo === 'comite' ? 'SESIÓN DE COMITÉ' : 'REUNIÓN ORDINARIA'),
     encabezado: limpiarTexto(crudo.encabezado),
     ordenDia: ordenDia.length > 0 ? ordenDia : respaldo,
-    cierre: limpiarTexto(crudo.cierre),
+    cierre: limpiarParrafos(crudo.cierre),
     firmas: firmas.length > 0 ? firmas : [{ cargo: 'Presidente', nombre: '' }, { cargo: 'Secretaria', nombre: '' }],
   };
 }
@@ -309,19 +321,25 @@ Deno.serve(async (req) => {
 
   try {
     if (modo === 'minuta') {
-      const sistema = `Sos el secretario de actas de la Asociación Solidarista de ASEOLO, en Costa Rica. Redactás minutas en prosa continua, con párrafos bien unidos, sin listas ni numeración, sin markdown. ${REGLAS_ESTILO} La sesión puede no tener agenda ni acuerdos cargados: en ese caso redactás con el título, el resumen y la asistencia, sin inventar decisiones. Devolvés únicamente un JSON con la forma {"contenido": "texto completo de la minuta"}.`;
-      const usuario = `Redactá la minuta de la sesión con los datos de abajo. Debe ser prosa continua de entre tres y siete párrafos: primero la apertura y la hora, luego el desarrollo de cada punto del orden del día explicando lo discutido, después los acuerdos adoptados con su votación cuando exista, y al final el cierre con la hora de finalización.
+      const sistema = `Sos el secretario de actas de la Asociación Solidarista de ASEOLO, en Costa Rica. Redactás minutas en prosa continua pero SIEMPRE dividida en párrafos: cada párrafo trata un solo asunto y se separa del siguiente con una línea en blanco. Nunca devolvés un bloque único de texto, ni listas, ni numeración, ni markdown. ${REGLAS_ESTILO} La sesión puede no tener agenda ni acuerdos cargados: en ese caso redactás con el título, el resumen y la asistencia, sin inventar decisiones. Devolvés únicamente un JSON con la forma {"contenido": "texto completo de la minuta"}.`;
+      const usuario = `Redactá la minuta de la sesión con los datos de abajo. Debe ser prosa ordenada de entre cuatro y siete párrafos, cada uno de tres a seis oraciones, separados entre sí por una línea en blanco:
+1) Apertura: hora de inicio, tipo de sesión y quién preside.
+2) Asistencia y quórum, mencionando a las personas de forma natural dentro del texto.
+3) Un párrafo por cada punto del orden del día, explicando lo discutido y lo presentado.
+4) Un párrafo con los acuerdos adoptados y su votación cuando exista.
+5) Cierre con la hora de finalización y la firma de quien da constancia.
 
 Reglas:
-1. Si hay agenda cargada, desarrollá cada punto en el orden recibido.
+1. Si hay agenda cargada, desarrollá cada punto en el orden recibido y en su propio párrafo.
 2. Si NO hay agenda cargada, ordená la minuta con los temas que aparezcan en el resumen previo o en el texto base. Si no hay información suficiente, dejá constancia de la apertura, la asistencia, el objeto de la sesión y el cierre, sin inventar temas, acuerdos, montos ni decisiones.
 3. Mencioná a las personas de forma natural dentro del texto, sin listas de nombres.
+4. Separá los párrafos con una línea en blanco: está prohibido devolver todo el texto en un solo bloque.
 
 DATOS DE LA SESIÓN:
 ${textoMinuta(datos)}`;
 
       const resultado = await llamarOpenAI(clave, sistema, usuario);
-      const contenido = limpiarTexto((resultado as Record<string, unknown>).contenido);
+      const contenido = limpiarParrafos((resultado as Record<string, unknown>).contenido);
       if (!contenido) return json({ error: 'La IA no devolvió la minuta.' }, 502);
       return json({ ok: true, modo, contenido });
     }

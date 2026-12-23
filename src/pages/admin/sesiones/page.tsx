@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Modal from '@/components/base/Modal';
 import { formatFechaLarga } from '@/lib/format';
+import { detalleError } from '@/lib/texto';
 import { REUNION_FIJA } from '@/lib/reunionVirtual';
 import { listarComites, type ComiteFila } from '@/services/adminOrganizacionService';
 import {
@@ -134,7 +135,7 @@ export default function AdminSesiones() {
       await cargar();
     } catch (errorCapturado) {
       console.error(errorCapturado);
-      setError('No pudimos actualizar el estado de la sesión.');
+      setError(`No pudimos actualizar el estado de la sesión. ${detalleError(errorCapturado)}`.trim());
     }
   };
 
