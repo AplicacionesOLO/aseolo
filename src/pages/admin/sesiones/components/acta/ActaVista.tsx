@@ -32,7 +32,6 @@ export default function ActaVista({
             {directivos.map((persona, indice) => (
               <li key={`${persona.nombre}-${indice}`} className="text-sm leading-relaxed text-foreground-800">
                 {persona.nombre}
-                {persona.cargo ? <span className="text-foreground-500"> — {persona.cargo}</span> : null}
               </li>
             ))}
           </ul>
@@ -46,7 +45,6 @@ export default function ActaVista({
             {invitados.map((persona, indice) => (
               <li key={`${persona.nombre}-inv-${indice}`} className="text-sm leading-relaxed text-foreground-800">
                 {persona.nombre}
-                {persona.cargo ? <span className="text-foreground-500"> — {persona.cargo}</span> : null}
               </li>
             ))}
           </ul>

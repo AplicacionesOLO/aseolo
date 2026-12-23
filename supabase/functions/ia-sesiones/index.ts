@@ -8,6 +8,10 @@ const cors = {
 
 const MODELO = 'gpt-4o-mini';
 
+const LIMITE_DESARROLLO = 520;
+const LIMITE_ACUERDO = 380;
+const LIMITE_CIERRE = 320;
+
 function json(cuerpo: unknown, estado = 200) {
   return new Response(JSON.stringify(cuerpo), {
     status: estado,
@@ -62,6 +66,7 @@ REUNIÓN ORDINARIA
 ASOCIACIÓN SOLIDARISTA DE ASEOLO
 En la ciudad de Alajuela, a las quince horas del día dieciséis de diciembre del año dos mil veintiséis, se celebra la sesión ordinaria de la Junta Directiva de la Asociación Solidarista de ASEOLO, previa convocatoria realizada conforme a los estatutos vigentes.
 LISTA DE ASISTENCIA
+INVITADA
 ORDEN DEL DÍA
 1. Cambio del sistema administrativo
 Se presenta la propuesta de sustituir el sistema actual por un nuevo sistema en la nube. La propuesta incluye conciliación bancaria, aplicación móvil para los asociados y capacitación del personal.
@@ -111,6 +116,17 @@ function normalizarDatos(datos: Datos) {
 }
 
 const REGLAS_ESTILO = `Escribís en español de Costa Rica, con registro formal administrativo, en tercera persona y en tiempo pasado. No usás viñetas, ni markdown, ni negritas, ni tablas, ni encabezados con asteriscos. Las fechas, las horas y las cantidades se escriben en letras cuando corresponde al estilo notarial (por ejemplo: "a las quince horas del día dieciséis de diciembre del año dos mil veintiséis"). Nunca inventás acuerdos, montos, nombres ni datos que no estén en la información recibida; si falta un dato, lo redactás de la forma más general posible sin inventarlo.`;
+
+/** Recorta un párrafo en el límite de oración más cercano, para que el acta no se extienda. */
+function recortarParrafo(valor: string, limite: number): string {
+  const limpio = valor.replace(/\s+/g, ' ').trim();
+  if (limpio.length <= limite) return limpio;
+  const corte = limpio.slice(0, limite);
+  const ultimoPunto = Math.max(corte.lastIndexOf('. '), corte.lastIndexOf('.'));
+  const base = ultimoPunto > limite * 0.45 ? corte.slice(0, ultimoPunto + 1) : corte;
+  const sinCortes = base.trim().replace(/[,;:]$/, '');
+  return /\.$/.test(sinCortes) ? sinCortes : `${sinCortes}.`;
+}
 
 async function llamarOpenAI(clave: string, sistema: string, usuario: string) {
   const respuesta = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -228,8 +244,8 @@ function construirActa(crudo: Record<string, unknown>, datos: ReturnType<typeof 
       const fila = (item ?? {}) as Record<string, unknown>;
       return {
         titulo: limpiarTexto(fila.titulo),
-        desarrollo: limpiarParrafos(fila.desarrollo),
-        acuerdo: limpiarParrafos(fila.acuerdo),
+        desarrollo: recortarParrafo(limpiarParrafos(fila.desarrollo), LIMITE_DESARROLLO),
+        acuerdo: recortarParrafo(limpiarParrafos(fila.acuerdo), LIMITE_ACUERDO),
       };
     })
     .filter((item) => item.titulo !== '' || item.desarrollo !== '' || item.acuerdo !== '');
@@ -268,7 +284,7 @@ function construirActa(crudo: Record<string, unknown>, datos: ReturnType<typeof 
     tipoReunion: limpiarTexto(crudo.tipoReunion).toUpperCase() || (datos.tipo === 'asamblea' ? 'ASAMBLEA GENERAL' : datos.tipo === 'comite' ? 'SESIÓN DE COMITÉ' : 'REUNIÓN ORDINARIA'),
     encabezado: limpiarTexto(crudo.encabezado),
     ordenDia: ordenDia.length > 0 ? ordenDia : respaldo,
-    cierre: limpiarParrafos(crudo.cierre),
+    cierre: recortarParrafo(limpiarParrafos(crudo.cierre), LIMITE_CIERRE),
     firmas: firmas.length > 0 ? firmas : [{ cargo: 'Presidente', nombre: '' }, { cargo: 'Secretaria', nombre: '' }],
   };
 }
@@ -346,6 +362,8 @@ ${textoMinuta(datos)}`;
 
     const sistema = `Sos el secretario de actas de la Asociación Solidarista de ASEOLO, en Costa Rica. Redactás actas formales siguiendo exactamente el formato institucional. ${REGLAS_ESTILO} La sesión puede no tener agenda ni acuerdos cargados: en ese caso reconstruís el orden del día y los acuerdos a partir de la minuta redactada, sin inventar datos que no aparezcan.
 
+El acta es breve y sobria: cada punto se resuelve en un párrafo de desarrollo de dos a cuatro oraciones y, si hubo decisión, un párrafo de acuerdo de una a tres oraciones. No repetís en el acuerdo lo que ya dice el desarrollo, no resumís la asistencia dentro del texto y no agregás frases de relleno.
+
 FORMATO DE REFERENCIA (respetá el orden y el tono, no el contenido):
 ${REFERENCIA}
 
@@ -357,10 +375,11 @@ Devolvés únicamente un JSON con esta forma:
 2. "tipoReunion" en mayúsculas: REUNIÓN ORDINARIA, REUNIÓN EXTRAORDINARIA, ASAMBLEA GENERAL o SESIÓN DE COMITÉ, según el tipo de sesión.
 3. "encabezado" es un solo párrafo que empieza con "En la ciudad de ${datos.ciudad}, a las ..." e indica el día, el mes y el año en letras, el tipo de sesión y la convocatoria conforme a los estatutos. Usá la hora de inicio real de la sesión.
 4. "ordenDia": si hay puntos cargados, un elemento por cada punto, en el mismo orden y con el mismo título. Si NO hay puntos cargados, reconstruí el orden del día a partir de los temas tratados en la minuta, con un título breve por tema. Si tampoco hay minuta, usá un único punto general titulado como la sesión.
-5. "desarrollo" explica en tercera persona lo discutido y presentado. "acuerdo" empieza con "Acuerdo: " y describe la decisión, la votación (por ejemplo "con ocho de nueve votos") y quién da seguimiento. Si no hay acuerdos registrados en el módulo, extraé de la minuta las decisiones adoptadas y redactalas como acuerdo. Si no hubo decisiones, dejá "acuerdo" vacío. Nunca inventes acuerdos, votaciones ni montos que no estén en la información recibida.
-6. "cierre" es un párrafo que empieza con "Sin más asuntos que tratar, se da por finalizada la sesión al ser las ..." usando la hora de finalización real.
-7. "firmas" solo incluye Presidente y Secretaria, con el nombre que aparezca en la lista de asistentes.
-8. El acta debe respetar los acuerdos de la minuta y no agregar información nueva.
+5. "desarrollo": extensión máxima ${LIMITE_DESARROLLO} caracteres, entre dos y cuatro oraciones. Explicá solo qué se presentó y qué se discutió, con los datos indispensables (montos, plazos, responsables). Nada de introducciones, repeticiones ni valoraciones.
+6. "acuerdo": extensión máxima ${LIMITE_ACUERDO} caracteres, entre una y tres oraciones. Empieza con "Acuerdo: " y describe la decisión, la votación (por ejemplo "con ocho de nueve votos") y quién da seguimiento. No repitas lo que ya dice el desarrollo. Si no hay acuerdos registrados en el módulo, extraé de la minuta las decisiones adoptadas y redactalas como acuerdo. Si no hubo decisiones, dejá "acuerdo" vacío. Nunca inventes acuerdos, votaciones ni montos que no estén en la información recibida.
+7. "cierre": un solo párrafo breve (máximo ${LIMITE_CIERRE} caracteres) que empieza con "Sin más asuntos que tratar, se da por finalizada la sesión al ser las ..." usando la hora de finalización real.
+8. "firmas" solo incluye Presidente y Secretaria, con el nombre que aparezca en la lista de asistentes.
+9. El acta debe respetar los acuerdos de la minuta, no agregar información nueva y no exceder en total unas 700 palabras.
 
 DATOS DE LA SESIÓN:
 ${textoMinuta(datos)}`;

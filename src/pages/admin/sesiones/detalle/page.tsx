@@ -117,6 +117,7 @@ export default function AdminSesionDetalle() {
   const { sesion } = detalle;
   const indice = flujo.indexOf(sesion.estado);
   const puedeAvanzar = indice < flujo.length - 1;
+  const presentesSesion = detalle.asistentes.filter((asistente) => asistente.presente).length;
 
   return (
     <div className="space-y-6">
@@ -132,6 +133,16 @@ export default function AdminSesionDetalle() {
               <EtiquetaEstado estado={sesion.estado} />
               <span>{sesion.tipo === 'asamblea' ? 'Asamblea' : sesion.tipo === 'comite' ? 'Comité' : 'Junta directiva'}</span>
               <span>·</span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${
+                  sesion.quorumRequerido > 0 && presentesSesion >= sesion.quorumRequerido
+                    ? 'bg-accent-400/20 text-accent-200'
+                    : 'bg-background-50/10 text-background-50/70'
+                }`}
+              >
+                <i className={sesion.quorumRequerido > 0 && presentesSesion >= sesion.quorumRequerido ? 'ri-checkbox-circle-line text-sm' : 'ri-error-warning-line text-sm'} aria-hidden="true" />
+                Quórum {presentesSesion}/{sesion.quorumRequerido || 0}
+              </span>
               <span className="flex items-center gap-1"><i className="ri-calendar-line text-sm" aria-hidden="true" />{formatFechaLarga(sesion.fecha)}</span>
               {sesion.horaInicio ? <span className="flex items-center gap-1"><i className="ri-time-line text-sm" aria-hidden="true" />{sesion.horaInicio.slice(0, 5)}</span> : null}
               {sesion.lugar ? <span className="flex items-center gap-1"><i className="ri-map-pin-line text-sm" aria-hidden="true" />{sesion.lugar}</span> : null}
@@ -202,7 +213,14 @@ export default function AdminSesionDetalle() {
 
       {pestana === 'agenda' ? <AgendaPanel sesionId={sesion.id} puntos={detalle.puntos} onRefresh={refrescar} /> : null}
       {pestana === 'asistencia' ? (
-        <AsistentesPanel sesionId={sesion.id} asistentes={detalle.asistentes} perfiles={perfiles} quorumRequerido={sesion.quorumRequerido} onRefresh={refrescar} />
+        <AsistentesPanel
+          sesionId={sesion.id}
+          asistentes={detalle.asistentes}
+          perfiles={perfiles}
+          quorumRequerido={sesion.quorumRequerido}
+          tipoSesion={sesion.tipo}
+          onRefresh={refrescar}
+        />
       ) : null}
       {pestana === 'minuta' ? (
         <MinutaPanel

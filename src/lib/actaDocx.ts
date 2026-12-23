@@ -1,4 +1,4 @@
-import { AlignmentType, Document, Packer, Paragraph, TextRun } from 'docx';
+import { AlignmentType, BorderStyle, Document, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import type { ActaAsistente, ActaEstructura, ActaFirma } from '@/services/adminActasService';
 
 interface ActaDescargable extends ActaEstructura {
@@ -58,16 +58,47 @@ function parrafoAcuerdo(texto: string) {
   });
 }
 
-function bloqueFirma(firma: ActaFirma) {
-  return [
-    new Paragraph({ spacing: { before: 420, after: 0 }, children: [new TextRun({ text: '______________________________', size: TAMANO_CUERPO, font: 'Arial' })] }),
-    new Paragraph({ spacing: { after: 0 }, children: [new TextRun({ text: firma.cargo || 'Firma', bold: true, size: TAMANO_CUERPO, font: 'Arial' })] }),
-    linea(firma.nombre),
-  ];
+function bloqueFirmaEnTabla(firmas: ActaFirma[]) {
+  const columnas = firmas.slice(0, 4);
+  if (columnas.length === 0) return null;
+
+  const sinBordes = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+  const ancho = Math.floor(100 / columnas.length);
+
+  const celdas = columnas.map(
+    (firma) =>
+      new TableCell({
+        width: { size: ancho, type: WidthType.PERCENTAGE },
+        borders: { top: sinBordes, bottom: sinBordes, left: sinBordes, right: sinBordes },
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 0 },
+            children: [new TextRun({ text: '______________________________', size: TAMANO_CUERPO, font: 'Arial' })],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 0 },
+            children: [new TextRun({ text: firma.cargo || 'Firma', bold: true, size: TAMANO_CUERPO, font: 'Arial' })],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 0 },
+            children: [new TextRun({ text: firma.nombre, size: TAMANO_CUERPO, font: 'Arial' })],
+          }),
+        ],
+      }),
+  );
+
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: { top: sinBordes, bottom: sinBordes, left: sinBordes, right: sinBordes, insideHorizontal: sinBordes, insideVertical: sinBordes },
+    rows: [new TableRow({ children: celdas })],
+  });
 }
 
 function construirDocumento(acta: ActaDescargable) {
-  const hijos: Paragraph[] = [];
+  const hijos: Array<Paragraph | Table> = [];
 
   hijos.push(titulo(`Acta No. ${acta.numero || '—'}`, { tamano: TAMANO_TITULO }));
   hijos.push(titulo(acta.tipoReunion || 'REUNIÓN ORDINARIA', { tamano: TAMANO_SUBTITULO }));
@@ -82,14 +113,14 @@ function construirDocumento(acta: ActaDescargable) {
   if (directivos.length > 0) {
     hijos.push(seccion('Lista de asistencia'));
     directivos.forEach((persona) => {
-      hijos.push(linea(persona.cargo ? `${persona.nombre} — ${persona.cargo}` : persona.nombre));
+      hijos.push(linea(persona.nombre));
     });
   }
 
   if (invitados.length > 0) {
     hijos.push(seccion(invitados.length === 1 ? 'Invitada' : 'Invitados'));
     invitados.forEach((persona) => {
-      hijos.push(linea(persona.cargo ? `${persona.nombre} — ${persona.cargo}` : persona.nombre));
+      hijos.push(linea(persona.nombre));
     });
   }
 
@@ -112,14 +143,13 @@ function construirDocumento(acta: ActaDescargable) {
 
   hijos.push(
     new Paragraph({
-      spacing: { before: 260, after: 0 },
+      spacing: { before: 260, after: 260 },
       children: [new TextRun({ text: 'En constancia de lo anterior, firman:', size: TAMANO_CUERPO, font: 'Arial' })],
     }),
   );
 
-  acta.firmas.slice(0, 4).forEach((firma) => {
-    bloqueFirma(firma).forEach((elemento) => hijos.push(elemento));
-  });
+  const firmasTabla = bloqueFirmaEnTabla(acta.firmas);
+  if (firmasTabla) hijos.push(firmasTabla);
 
   return new Document({
     creator: 'ASEOLO',

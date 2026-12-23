@@ -7,8 +7,11 @@ import { REUNION_FIJA } from '@/lib/reunionVirtual';
 import { listarComites, type ComiteFila } from '@/services/adminOrganizacionService';
 import {
   actualizarEstadoSesion,
+  cargarAsistentesJunta,
   guardarSesion,
+  listarMiembrosJunta,
   listarSesiones,
+  quorumSugerido,
   type EntradaSesion,
   type EstadoSesion,
   type SesionFila,
@@ -47,6 +50,7 @@ const flujo: EstadoSesion[] = ['programada', 'en_curso', 'cerrada', 'aprobada'];
 export default function AdminSesiones() {
   const [filas, setFilas] = useState<SesionFila[]>([]);
   const [comites, setComites] = useState<ComiteFila[]>([]);
+  const [totalJunta, setTotalJunta] = useState(0);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [filtro, setFiltro] = useState<'todas' | EstadoSesion>('todas');
@@ -61,9 +65,10 @@ export default function AdminSesiones() {
     setCargando(true);
     setError('');
     try {
-      const [sesiones, listaComites] = await Promise.all([listarSesiones(), listarComites()]);
+      const [sesiones, listaComites, miembrosJunta] = await Promise.all([listarSesiones(), listarComites(), listarMiembrosJunta()]);
       setFilas(sesiones);
       setComites(listaComites);
+      setTotalJunta(miembrosJunta.length);
     } catch (errorCapturado) {
       console.error(errorCapturado);
       setError('No pudimos cargar las sesiones.');
@@ -83,7 +88,11 @@ export default function AdminSesiones() {
 
   const abrirNuevo = () => {
     setEditando(null);
-    setFormulario({ ...formularioVacio, comiteId: comites[0]?.id ?? null });
+    setFormulario({
+      ...formularioVacio,
+      comiteId: comites[0]?.id ?? null,
+      quorumRequerido: quorumSugerido(totalJunta) || formularioVacio.quorumRequerido,
+    });
     setErrorFormulario('');
     setModalAbierto(true);
   };
@@ -115,7 +124,11 @@ export default function AdminSesiones() {
     setGuardando(true);
     setErrorFormulario('');
     try {
-      await guardarSesion({ ...formulario, id: editando?.id });
+      const sesionId = await guardarSesion({ ...formulario, id: editando?.id });
+      // En sesiones de Junta Directiva la asistencia arranca con todos sus integrantes.
+      if (!editando && formulario.tipo === 'junta_directiva' && sesionId) {
+        await cargarAsistentesJunta(sesionId);
+      }
       setModalAbierto(false);
       await cargar();
     } catch (errorCapturado) {
@@ -277,7 +290,10 @@ export default function AdminSesiones() {
             <Campo etiqueta="Fecha">
               <Entrada type="date" value={formulario.fecha} onChange={(evento) => setFormulario({ ...formulario, fecha: evento.target.value })} />
             </Campo>
-            <Campo etiqueta="Quórum requerido">
+            <Campo
+              etiqueta="Quórum requerido"
+              ayuda={totalJunta > 0 ? `Sugerido: ${quorumSugerido(totalJunta)} (mayoría de los ${totalJunta} integrantes de la Junta).` : 'Cantidad mínima de presentes para sesionar válidamente.'}
+            >
               <Entrada type="number" min={0} value={formulario.quorumRequerido} onChange={(evento) => setFormulario({ ...formulario, quorumRequerido: Number(evento.target.value) })} />
             </Campo>
             <Campo etiqueta="Hora de inicio">

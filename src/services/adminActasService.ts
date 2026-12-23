@@ -254,7 +254,35 @@ async function invocarFuncion(cuerpo: Record<string, unknown>): Promise<Fila> {
 /** Pide a la IA el acta completa en el formato institucional. */
 export async function generarActaConIa(datos: DatosIa): Promise<ActaEstructura> {
   const respuesta = await invocarFuncion({ modo: 'acta', datos });
-  return normalizarEstructura(respuesta.acta, datos.numeroActa);
+  return acortarEstructura(normalizarEstructura(respuesta.acta, datos.numeroActa));
+}
+
+const LIMITE_DESARROLLO = 520;
+const LIMITE_ACUERDO = 380;
+const LIMITE_CIERRE = 320;
+
+/** Corta un párrafo en el final de oración más cercano al límite. */
+function recortarParrafo(valor: string, limite: number): string {
+  const limpio = valor.replace(/\s+/g, ' ').trim();
+  if (limpio.length <= limite) return limpio;
+  const corte = limpio.slice(0, limite);
+  const ultimoPunto = Math.max(corte.lastIndexOf('. '), corte.lastIndexOf('.'));
+  const base = ultimoPunto > limite * 0.45 ? corte.slice(0, ultimoPunto + 1) : corte;
+  const sinCortes = base.trim().replace(/[,;:]$/, '');
+  return /\.$/.test(sinCortes) ? sinCortes : `${sinCortes}.`;
+}
+
+/** Deja el acta dentro de una extensión razonable sin tocar lo que redactó el usuario. */
+function acortarEstructura(estructura: ActaEstructura): ActaEstructura {
+  return {
+    ...estructura,
+    ordenDia: estructura.ordenDia.map((punto) => ({
+      ...punto,
+      desarrollo: recortarParrafo(punto.desarrollo, LIMITE_DESARROLLO),
+      acuerdo: recortarParrafo(punto.acuerdo, LIMITE_ACUERDO),
+    })),
+    cierre: recortarParrafo(estructura.cierre, LIMITE_CIERRE),
+  };
 }
 
 /**

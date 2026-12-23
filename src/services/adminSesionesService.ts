@@ -390,6 +390,95 @@ export async function eliminarAsistente(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export interface MiembroJunta {
+  id: string;
+  perfilId: string | null;
+  nombre: string;
+  cargo: string;
+  orden: number;
+}
+
+/** Integrantes activos de la Junta Directiva, ordenados por cargo. */
+export async function listarMiembrosJunta(): Promise<MiembroJunta[]> {
+  const { data, error } = await supabase
+    .from('junta_directiva')
+    .select('id, perfil_id, nombre, cargo, orden')
+    .eq('activo', true)
+    .order('orden', { ascending: true });
+
+  if (error) throw new Error(error.message);
+
+  return ((data ?? []) as Fila[]).map((fila) => ({
+    id: texto(fila.id),
+    perfilId: (fila.perfil_id as string | null) ?? null,
+    nombre: texto(fila.nombre, 'Miembro de la junta'),
+    cargo: texto(fila.cargo),
+    orden: aNumero(fila.orden),
+  }));
+}
+
+/** Quórum sugerido: mayoría simple de los integrantes convocados. */
+export function quorumSugerido(total: number): number {
+  return total > 0 ? Math.floor(total / 2) + 1 : 0;
+}
+
+function normalizarNombre(valor: string): string {
+  return valor
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Carga como asistentes a todos los integrantes activos de la Junta que todavía no
+ * estén registrados en la sesión. Devuelve cuántos se agregaron.
+ */
+export async function cargarAsistentesJunta(
+  sesionId: string,
+  opciones: { presente?: boolean } = {},
+): Promise<number> {
+  const miembros = await listarMiembrosJunta();
+  if (miembros.length === 0) return 0;
+
+  const { data, error } = await supabase
+    .from('asistentes')
+    .select('perfil_id, nombre_externo')
+    .eq('sesion_id', sesionId);
+  if (error) throw new Error(error.message);
+
+  const filas = (data ?? []) as Fila[];
+  const perfilesPresentes = new Set(filas.map((fila) => texto(fila.perfil_id)).filter(Boolean));
+  const nombresPresentes = new Set(filas.map((fila) => normalizarNombre(texto(fila.nombre_externo))).filter(Boolean));
+
+  const faltantes = miembros.filter((miembro) => {
+    if (miembro.perfilId && perfilesPresentes.has(miembro.perfilId)) return false;
+    return !nombresPresentes.has(normalizarNombre(miembro.nombre));
+  });
+  if (faltantes.length === 0) return 0;
+
+  const { error: errorInsert } = await supabase.from('asistentes').insert(
+    faltantes.map((miembro) => ({
+      sesion_id: sesionId,
+      perfil_id: miembro.perfilId,
+      nombre_externo: miembro.perfilId ? null : miembro.nombre,
+      cargo: miembro.cargo || null,
+      tipo: 'directivo',
+      presente: opciones.presente ?? false,
+    })),
+  );
+  if (errorInsert) throw new Error(errorInsert.message);
+
+  return faltantes.length;
+}
+
+/** Marca a todos los asistentes registrados como presentes o ausentes de una sola vez. */
+export async function marcarPresenciaMasiva(sesionId: string, presente: boolean): Promise<void> {
+  const { error } = await supabase.from('asistentes').update({ presente }).eq('sesion_id', sesionId);
+  if (error) throw new Error(error.message);
+}
+
 export async function guardarMinuta(sesionId: string, contenido: string, perfilId: string | null): Promise<void> {
   const { data, error } = await supabase.from('minutas').select('id, version').eq('sesion_id', sesionId).maybeSingle();
   if (error) throw new Error(error.message);
