@@ -136,6 +136,85 @@ export function anioDe(fecha: string): number {
   return Number.isFinite(anio) && anio > 2000 ? anio : new Date().getFullYear();
 }
 
+function normalizarCargo(valor: string): string {
+  return valor
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function esPresidente(cargo: string): boolean {
+  const limpio = normalizarCargo(cargo);
+  return limpio.startsWith('presidente') || limpio.startsWith('presidencia');
+}
+
+function esSecretaria(cargo: string): boolean {
+  const limpio = normalizarCargo(cargo);
+  return limpio.startsWith('secretari') && !limpio.startsWith('pro');
+}
+
+/** Nombres de presidente y secretaria vigentes en la Junta Directiva activa. */
+export async function firmasDeJunta(): Promise<ActaFirma[]> {
+  const { data, error } = await supabase
+    .from('junta_directiva')
+    .select('nombre, cargo, orden')
+    .eq('activo', true)
+    .order('orden', { ascending: true });
+
+  if (error) throw new Error(error.message);
+
+  const filas = (data ?? []) as Fila[];
+  const nombreDe = (buscar: (cargo: string) => boolean) =>
+    texto(filas.find((fila) => buscar(texto(fila.cargo)))?.nombre).trim();
+
+  const presidente = nombreDe(esPresidente);
+  const secretaria = nombreDe(esSecretaria);
+
+  return [
+    { cargo: 'Presidente', nombre: presidente },
+    { cargo: 'Secretaria', nombre: secretaria },
+  ].filter((firma) => firma.nombre !== '');
+}
+
+/**
+ * Ajusta las firmas de presidente y secretaria con los nombres vigentes de la Junta.
+ * Con preferirJunta se impone el nombre de la Junta; si no, se respeta lo editado a mano
+ * y solo se completa cuando falta el nombre.
+ */
+export function firmasConJunta(
+  estructura: ActaEstructura,
+  junta: ActaFirma[],
+  opciones: { preferirJunta?: boolean } = {},
+): ActaEstructura {
+  if (junta.length === 0) return estructura;
+  const preferirJunta = opciones.preferirJunta !== false;
+
+  const resultado: ActaFirma[] = [];
+  const roles: Array<{ cargo: string; esRol: (cargo: string) => boolean }> = [
+    { cargo: 'Presidente', esRol: esPresidente },
+    { cargo: 'Secretaria', esRol: esSecretaria },
+  ];
+
+  roles.forEach((rol) => {
+    const deJunta = junta.find((firma) => rol.esRol(firma.cargo));
+    const deActa = estructura.firmas.find((firma) => rol.esRol(firma.cargo));
+    const enJunta = (deJunta?.nombre || '').trim();
+    const enActa = (deActa?.nombre || '').trim();
+    const nombre = preferirJunta ? enJunta || enActa : enActa || enJunta;
+    if (nombre) resultado.push({ cargo: rol.cargo, nombre });
+  });
+
+  estructura.firmas.forEach((firma) => {
+    if (esPresidente(firma.cargo) || esSecretaria(firma.cargo)) return;
+    if (!firma.cargo.trim() && !firma.nombre.trim()) return;
+    resultado.push(firma);
+  });
+
+  return resultado.length > 0 ? { ...estructura, firmas: resultado } : estructura;
+}
+
 export function listaAsistentesActa(asistentes: AsistenteFila[]): ActaAsistente[] {
   return asistentes.map((persona) => ({
     nombre: persona.nombre,

@@ -3,6 +3,8 @@ import type { AcuerdoFila, AsistenteFila, MinutaFila, PuntoAgenda, SesionFila } 
 import {
   anioDe,
   construirDatosIa,
+  firmasConJunta,
+  firmasDeJunta,
   generarActaConIa,
   guardarActa,
   listaAsistentesActa,
@@ -10,9 +12,11 @@ import {
   sugerirNumeroActa,
   type ActaAsistente,
   type ActaEstructura,
+  type ActaFirma,
   type ActaRegistro,
 } from '@/services/adminActasService';
 import { descargarActaDocx } from '@/lib/actaDocx';
+import { descargarActaPdf } from '@/lib/actaPdf';
 import { formatFechaLarga } from '@/lib/format';
 import { AvisoError, AvisoExito, BotonPrimario, BotonSecundario, Cargando, EstadoVacio } from '@/pages/admin/components/ui';
 import ActaEditor from '@/pages/admin/sesiones/components/acta/ActaEditor';
@@ -42,16 +46,36 @@ export default function ActaPanel({
   const [generando, setGenerando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [descargando, setDescargando] = useState(false);
+  const [descargandoPdf, setDescargandoPdf] = useState(false);
+  const [junta, setJunta] = useState<ActaFirma[]>([]);
   const [editando, setEditando] = useState(false);
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
 
   const asistentesSnapshot = useMemo(() => listaAsistentesActa(asistentes), [asistentes]);
   const minutaTexto = (minuta?.contenido ?? '').trim();
-  const estructura = borrador ?? acta;
+  const estructura = useMemo(() => {
+    if (borrador) return firmasConJunta(borrador, junta, { preferirJunta: false });
+    if (acta) return firmasConJunta(acta, junta, { preferirJunta: true });
+    return null;
+  }, [borrador, acta, junta]);
   const asistentesVista = borrador
     ? asistentesBorrador ?? acta?.asistentes ?? asistentesSnapshot
     : acta?.asistentes ?? asistentesSnapshot;
+
+  useEffect(() => {
+    let activo = true;
+    firmasDeJunta()
+      .then((firmas) => {
+        if (activo) setJunta(firmas);
+      })
+      .catch((errorCapturado) => {
+        console.error(errorCapturado);
+      });
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const cargar = useCallback(async () => {
     try {
@@ -82,8 +106,10 @@ export default function ActaPanel({
     try {
       const numero = await sugerirNumeroActa(sesion.fecha);
       const datos = construirDatosIa({ sesion, puntos, acuerdos, asistentes, minuta: minutaTexto, numeroActa: numero });
+      const firmasJunta = await firmasDeJunta().catch(() => junta);
+      setJunta(firmasJunta);
       const redactada = await generarActaConIa(datos);
-      setBorrador(redactada);
+      setBorrador(firmasConJunta(redactada, firmasJunta));
       setAsistentesBorrador(listaAsistentesActa(asistentes));
       setEditando(true);
       const sinInsumos = !minutaTexto && puntos.length === 0 && acuerdos.length === 0;
@@ -143,6 +169,20 @@ export default function ActaPanel({
     }
   };
 
+  const descargarPdf = async () => {
+    if (!estructura) return;
+    setDescargandoPdf(true);
+    setError('');
+    try {
+      await descargarActaPdf({ ...estructura, asistentes: asistentesVista });
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setError('No pudimos preparar el archivo PDF. Intentá de nuevo.');
+    } finally {
+      setDescargandoPdf(false);
+    }
+  };
+
   if (cargando) return <Cargando texto="Consultando el acta…" />;
 
   const chipInsumo = 'rounded-full bg-background-100 px-2.5 py-1';
@@ -187,6 +227,16 @@ export default function ActaPanel({
           >
             {generando ? 'Generando…' : estructura ? 'Regenerar con IA' : 'Generar acta con IA'}
           </BotonSecundario>
+          {estructura ? (
+            <BotonSecundario
+              type="button"
+              icono={descargandoPdf ? 'ri-loader-4-line animate-spin' : 'ri-file-pdf-2-line'}
+              onClick={() => void descargarPdf()}
+              disabled={descargandoPdf}
+            >
+              {descargandoPdf ? 'Preparando…' : 'Descargar PDF'}
+            </BotonSecundario>
+          ) : null}
           {estructura ? (
             <BotonSecundario
               type="button"

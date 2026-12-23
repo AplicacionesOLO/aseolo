@@ -11,6 +11,8 @@ import {
 import {
   anioDe,
   construirDatosIa,
+  firmasConJunta,
+  firmasDeJunta,
   formatearParrafosMinuta,
   generarActaConIa,
   guardarActa,
@@ -18,9 +20,11 @@ import {
   obtenerActaDeSesion,
   redactarMinutaConIa,
   sugerirNumeroActa,
+  type ActaFirma,
   type ActaRegistro,
 } from '@/services/adminActasService';
 import { descargarActaDocx } from '@/lib/actaDocx';
+import { descargarActaPdf } from '@/lib/actaPdf';
 import { formatFechaLarga } from '@/lib/format';
 import { AvisoError, AvisoExito, AreaTexto, BotonPrimario, BotonSecundario, EtiquetaEstado } from '@/pages/admin/components/ui';
 
@@ -47,6 +51,8 @@ export default function MinutaPanel({
   const [redactando, setRedactando] = useState(false);
   const [generandoActa, setGenerandoActa] = useState(false);
   const [descargando, setDescargando] = useState(false);
+  const [descargandoPdf, setDescargandoPdf] = useState(false);
+  const [junta, setJunta] = useState<ActaFirma[]>([]);
   const [actaGenerada, setActaGenerada] = useState<ActaRegistro | null>(null);
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
@@ -71,6 +77,20 @@ export default function MinutaPanel({
       vigente = false;
     };
   }, [sesionId]);
+
+  useEffect(() => {
+    let vigente = true;
+    firmasDeJunta()
+      .then((firmas) => {
+        if (vigente) setJunta(firmas);
+      })
+      .catch((errorCapturado) => {
+        console.error(errorCapturado);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, []);
 
   const guardar = async () => {
     setGuardando(true);
@@ -117,7 +137,9 @@ export default function MinutaPanel({
 
       const numero = await sugerirNumeroActa(sesion.fecha);
       const datos = construirDatosIa({ sesion, puntos, acuerdos, asistentes, minuta: textoMinuta, numeroActa: numero });
-      const estructura = await generarActaConIa(datos);
+      const firmasJunta = await firmasDeJunta().catch(() => junta);
+      setJunta(firmasJunta);
+      const estructura = firmasConJunta(await generarActaConIa(datos), firmasJunta);
       const asistentesActa = listaAsistentesActa(asistentes);
       const registro = await guardarActa({
         sesionId,
@@ -161,12 +183,26 @@ export default function MinutaPanel({
     setDescargando(true);
     setError('');
     try {
-      await descargarActaDocx(actaGenerada);
+      await descargarActaDocx(firmasConJunta(actaGenerada, junta, { preferirJunta: true }));
     } catch (errorCapturado) {
       console.error(errorCapturado);
       setError('No pudimos preparar el archivo de Word del acta.');
     } finally {
       setDescargando(false);
+    }
+  };
+
+  const descargarPdf = async () => {
+    if (!actaGenerada) return;
+    setDescargandoPdf(true);
+    setError('');
+    try {
+      await descargarActaPdf(firmasConJunta(actaGenerada, junta, { preferirJunta: true }));
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setError('No pudimos preparar el archivo PDF del acta.');
+    } finally {
+      setDescargandoPdf(false);
     }
   };
 
@@ -217,15 +253,26 @@ export default function MinutaPanel({
               pestaña Acta.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void descargar()}
-            disabled={descargando}
-            className="flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent-600 px-3.5 py-2 text-[11px] font-bold text-background-50 transition-colors hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <i className={descargando ? 'ri-loader-4-line animate-spin text-sm' : 'ri-file-word-line text-sm'} aria-hidden="true" />
-            {descargando ? 'Preparando…' : 'Descargar Word'}
-          </button>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void descargarPdf()}
+              disabled={descargandoPdf}
+              className="flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-accent-600 bg-background-50 px-3.5 py-2 text-[11px] font-bold text-accent-800 transition-colors hover:bg-accent-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <i className={descargandoPdf ? 'ri-loader-4-line animate-spin text-sm' : 'ri-file-pdf-2-line text-sm'} aria-hidden="true" />
+              {descargandoPdf ? 'Preparando…' : 'Descargar PDF'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void descargar()}
+              disabled={descargando}
+              className="flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent-600 px-3.5 py-2 text-[11px] font-bold text-background-50 transition-colors hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <i className={descargando ? 'ri-loader-4-line animate-spin text-sm' : 'ri-file-word-line text-sm'} aria-hidden="true" />
+              {descargando ? 'Preparando…' : 'Descargar Word'}
+            </button>
+          </div>
         </div>
       ) : null}
 
