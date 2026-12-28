@@ -205,8 +205,12 @@ function textoMinuta(datos: ReturnType<typeof normalizarDatos>) {
   if (datos.acuerdos.length > 0) {
     lineas.push('Acuerdos registrados:');
     datos.acuerdos.forEach((acuerdo) => {
-      const votos = `A favor: ${acuerdo.votosAFavor}, en contra: ${acuerdo.votosEnContra}, abstenciones: ${acuerdo.abstenciones}.`;
-      lineas.push(`- ${acuerdo.texto} (${acuerdo.estadoDecision}). ${votos}`);
+      const totalVotos = acuerdo.votosAFavor + acuerdo.votosEnContra + acuerdo.abstenciones;
+      const conVotacion = acuerdo.estadoDecision !== 'pendiente' || totalVotos > 0;
+      const detalle = conVotacion
+        ? `A favor: ${acuerdo.votosAFavor}, en contra: ${acuerdo.votosEnContra}, abstenciones: ${acuerdo.abstenciones}.`
+        : 'Sin votación: acuerdo de ejecución directa, no se sometió a votación.';
+      lineas.push(`- ${acuerdo.texto} (${acuerdo.estadoDecision}). ${detalle}`);
     });
   } else {
     lineas.push('Acuerdos registrados: ninguno cargado en el módulo de acuerdos.');
@@ -377,7 +381,7 @@ Devolvés únicamente un JSON con esta forma:
 3. "encabezado" es un solo párrafo que empieza con "En la ciudad de ${datos.ciudad}, a las ..." e indica el día, el mes y el año en letras, el tipo de sesión y la convocatoria conforme a los estatutos. Usá la hora de inicio real de la sesión.
 4. "ordenDia": si hay puntos cargados, un elemento por cada punto, en el mismo orden y con el mismo título. Si NO hay puntos cargados, reconstruí el orden del día a partir de los temas tratados en la minuta, con un título breve por tema. Si tampoco hay minuta, usá un único punto general titulado como la sesión.
 5. "desarrollo": extensión máxima ${LIMITE_DESARROLLO} caracteres, entre dos y cuatro oraciones. Explicá solo qué se presentó y qué se discutió, con los datos indispensables (montos, plazos, responsables). Nada de introducciones, repeticiones ni valoraciones.
-6. "acuerdo": extensión máxima ${LIMITE_ACUERDO} caracteres, entre una y tres oraciones. Empieza con "Acuerdo: " y describe la decisión, la votación (por ejemplo "con ocho de nueve votos") y quién da seguimiento. No repitas lo que ya dice el desarrollo. Si no hay acuerdos registrados en el módulo, extraé de la minuta las decisiones adoptadas y redactalas como acuerdo. Si no hubo decisiones, dejá "acuerdo" vacío. Nunca inventes acuerdos, votaciones ni montos que no estén en la información recibida.
+6. "acuerdo": extensión máxima ${LIMITE_ACUERDO} caracteres, entre una y tres oraciones. Empieza con "Acuerdo: " y describe la decisión, la votación (por ejemplo "con ocho de nueve votos") y quién da seguimiento. No repitas lo que ya dice el desarrollo. Si no hay acuerdos registrados en el módulo, extraé de la minuta las decisiones adoptadas y redactalas como acuerdo. Si no hubo decisiones, dejá "acuerdo" vacío. Nunca inventes acuerdos, votaciones ni montos que no estén en la información recibida. Cuando un acuerdo figure expresamente como "sin votación", redactalo como decisión adoptada por la Junta sin indicar conteos de votos.
 7. "cierre": un solo párrafo breve (máximo ${LIMITE_CIERRE} caracteres) que empieza con "Sin más asuntos que tratar, se da por finalizada la sesión al ser las ..." usando la hora de finalización real.
 8. "firmas" solo incluye Presidente y Secretaria, con el nombre que aparezca en la lista de asistentes.
 9. El acta debe respetar los acuerdos de la minuta, no agregar información nueva y no exceder en total unas 700 palabras.
