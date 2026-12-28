@@ -13,6 +13,7 @@ export interface TareaFila {
   comiteNombre: string;
   responsableId: string | null;
   responsableNombre: string;
+  responsables: Array<{ id: string; nombre: string }>;
   prioridad: PrioridadTarea;
   estado: EstadoTarea;
   fechaLimite: string | null;
@@ -62,20 +63,40 @@ export async function listarTareas(): Promise<TareaFila[]> {
   const ids = filas.map((fila) => texto(fila.id));
 
   const comiteIds = Array.from(new Set(filas.map((fila) => texto(fila.comite_id)).filter(Boolean)));
-  const responsableIds = Array.from(new Set(filas.map((fila) => texto(fila.responsable_id)).filter(Boolean)));
 
-  const [comites, responsables, comentarios] = await Promise.all([
+  const [comites, vinculos, comentarios] = await Promise.all([
     comiteIds.length ? supabase.from('comites').select('id, nombre').in('id', comiteIds) : Promise.resolve({ data: [] as Fila[] }),
-    responsableIds.length
-      ? supabase.from('perfiles').select('id, nombre_completo').in('id', responsableIds)
+    ids.length
+      ? supabase.from('tarea_responsables').select('tarea_id, perfil_id').in('tarea_id', ids)
       : Promise.resolve({ data: [] as Fila[] }),
     ids.length ? supabase.from('comentarios_tarea').select('id, tarea_id').in('tarea_id', ids) : Promise.resolve({ data: [] as Fila[] }),
   ]);
 
-  const nombreComite = new Map(((comites.data ?? []) as Fila[]).map((fila) => [texto(fila.id), texto(fila.nombre)]));
-  const nombreResponsable = new Map(
-    ((responsables.data ?? []) as Fila[]).map((fila) => [texto(fila.id), texto(fila.nombre_completo)]),
-  );
+  // Responsables por tarea: la tabla de vínculos manda y el campo antiguo sirve de respaldo.
+  const responsablesPorTarea = new Map<string, string[]>();
+  ((vinculos.data ?? []) as Fila[]).forEach((fila) => {
+    const tareaId = texto(fila.tarea_id);
+    const perfilId = texto(fila.perfil_id);
+    if (!tareaId || !perfilId) return;
+    const lista = responsablesPorTarea.get(tareaId) ?? [];
+    if (!lista.includes(perfilId)) lista.push(perfilId);
+    responsablesPorTarea.set(tareaId, lista);
+  });
+  filas.forEach((fila) => {
+    const tareaId = texto(fila.id);
+    const respaldo = texto(fila.responsable_id);
+    const lista = responsablesPorTarea.get(tareaId) ?? [];
+    if (lista.length === 0 && respaldo) responsablesPorTarea.set(tareaId, [respaldo]);
+  });
+
+  const perfilIds = Array.from(new Set(Array.from(responsablesPorTarea.values()).flat()));
+  const nombres = new Map<string, string>();
+  if (perfilIds.length > 0) {
+    const { data: perfiles } = await supabase.from('perfiles').select('id, nombre_completo').in('id', perfilIds);
+    ((perfiles ?? []) as Fila[]).forEach((perfil) => nombres.set(texto(perfil.id), texto(perfil.nombre_completo)));
+  }
+
+  const nombreComite = new Map(((comites ?? []) as Fila[]).map((fila) => [texto(fila.id), texto(fila.nombre)]));
   const conteoComentarios = new Map<string, number>();
   ((comentarios.data ?? []) as Fila[]).forEach((fila) => {
     const id = texto(fila.tarea_id);
@@ -84,6 +105,10 @@ export async function listarTareas(): Promise<TareaFila[]> {
 
   return filas.map((fila) => {
     const id = texto(fila.id);
+    const responsables = (responsablesPorTarea.get(id) ?? []).map((perfilId) => ({
+      id: perfilId,
+      nombre: nombres.get(perfilId) ?? 'Sin asignar',
+    }));
     return {
       id,
       codigo: texto(fila.codigo),
@@ -91,8 +116,9 @@ export async function listarTareas(): Promise<TareaFila[]> {
       descripcion: texto(fila.descripcion),
       comiteId: (fila.comite_id as string | null) ?? null,
       comiteNombre: nombreComite.get(texto(fila.comite_id)) ?? 'Sin comité',
-      responsableId: (fila.responsable_id as string | null) ?? null,
-      responsableNombre: nombreResponsable.get(texto(fila.responsable_id)) ?? 'Sin asignar',
+      responsableId: responsables[0]?.id ?? null,
+      responsableNombre: responsables.length > 0 ? responsables.map((persona) => persona.nombre).join(', ') : 'Sin asignar',
+      responsables,
       prioridad: prioridadTarea(fila.prioridad),
       estado: estadoTarea(fila.estado),
       fechaLimite: (fila.fecha_limite as string | null) ?? null,
@@ -110,7 +136,7 @@ export interface EntradaTarea {
   titulo: string;
   descripcion: string;
   comiteId: string | null;
-  responsableId: string | null;
+  responsableIds: string[];
   prioridad: PrioridadTarea;
   estado: EstadoTarea;
   fechaLimite: string | null;
@@ -118,12 +144,27 @@ export interface EntradaTarea {
   orden: number;
 }
 
+/** Reemplaza los vínculos de responsables de una tarea. */
+async function sincronizarResponsables(tareaId: string, perfilIds: string[]): Promise<void> {
+  const { error: errorBorrado } = await supabase.from('tarea_responsables').delete().eq('tarea_id', tareaId);
+  if (errorBorrado) throw new Error(errorBorrado.message);
+
+  const unicos = Array.from(new Set(perfilIds.filter(Boolean)));
+  if (unicos.length === 0) return;
+
+  const { error: errorInsert } = await supabase
+    .from('tarea_responsables')
+    .insert(unicos.map((perfilId) => ({ tarea_id: tareaId, perfil_id: perfilId })));
+  if (errorInsert) throw new Error(errorInsert.message);
+}
+
 export async function guardarTarea(entrada: EntradaTarea): Promise<void> {
+  const responsables = Array.from(new Set(entrada.responsableIds.filter(Boolean)));
   const cuerpo = {
     titulo: entrada.titulo.trim(),
     descripcion: entrada.descripcion.trim() || null,
     comite_id: entrada.comiteId,
-    responsable_id: entrada.responsableId,
+    responsable_id: responsables[0] ?? null,
     prioridad: entrada.prioridad,
     estado: entrada.estado,
     fecha_limite: entrada.fechaLimite || null,
@@ -134,14 +175,22 @@ export async function guardarTarea(entrada: EntradaTarea): Promise<void> {
   if (entrada.id) {
     const { error } = await supabase.from('tareas').update(cuerpo).eq('id', entrada.id);
     if (error) throw new Error(error.message);
+    await sincronizarResponsables(entrada.id, responsables);
     return;
   }
 
-  const { error } = await supabase.from('tareas').insert({
-    ...cuerpo,
-    codigo: `T-${Date.now().toString().slice(-6)}`,
-  });
+  const { data, error } = await supabase
+    .from('tareas')
+    .insert({
+      ...cuerpo,
+      codigo: `T-${Date.now().toString().slice(-6)}`,
+    })
+    .select('id')
+    .maybeSingle();
   if (error) throw new Error(error.message);
+
+  const tareaId = texto((data as Fila | null)?.id);
+  if (tareaId) await sincronizarResponsables(tareaId, responsables);
 }
 
 export async function moverTarea(id: string, estado: EstadoTarea, orden: number): Promise<void> {

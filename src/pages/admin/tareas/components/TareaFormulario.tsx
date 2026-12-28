@@ -16,12 +16,13 @@ import {
   Entrada,
   Selector,
 } from '@/pages/admin/components/ui';
+import SelectorResponsables from '@/pages/admin/components/SelectorResponsables';
 
 interface Formulario {
   titulo: string;
   descripcion: string;
   comiteId: string;
-  responsableId: string;
+  responsableIds: string[];
   prioridad: PrioridadTarea;
   estado: EstadoTarea;
   fechaLimite: string;
@@ -32,7 +33,7 @@ const vacio: Formulario = {
   titulo: '',
   descripcion: '',
   comiteId: '',
-  responsableId: '',
+  responsableIds: [],
   prioridad: 'media',
   estado: 'pendiente',
   fechaLimite: '',
@@ -67,7 +68,11 @@ export default function TareaFormulario({
         titulo: tarea.titulo,
         descripcion: tarea.descripcion,
         comiteId: tarea.comiteId ?? '',
-        responsableId: tarea.responsableId ?? '',
+        responsableIds: tarea.responsables.length > 0
+          ? tarea.responsables.map((persona) => persona.id)
+          : tarea.responsableId
+            ? [tarea.responsableId]
+            : [],
         prioridad: tarea.prioridad,
         estado: tarea.estado,
         fechaLimite: tarea.fechaLimite ?? '',
@@ -92,7 +97,7 @@ export default function TareaFormulario({
         titulo: formulario.titulo,
         descripcion: formulario.descripcion,
         comiteId: formulario.comiteId || null,
-        responsableId: formulario.responsableId || null,
+        responsableIds: formulario.responsableIds,
         prioridad: formulario.prioridad,
         estado: formulario.estado,
         fechaLimite: formulario.fechaLimite || null,
@@ -131,14 +136,15 @@ export default function TareaFormulario({
               ))}
             </Selector>
           </Campo>
-          <Campo etiqueta="Responsable">
-            <Selector value={formulario.responsableId} onChange={(evento) => setFormulario({ ...formulario, responsableId: evento.target.value })}>
-              <option value="">Sin asignar</option>
-              {perfiles.map((perfil) => (
-                <option key={perfil.id} value={perfil.id}>{perfil.nombreCompleto}</option>
-              ))}
-            </Selector>
-          </Campo>
+          <div className="sm:col-span-2">
+            <Campo etiqueta="Responsables" ayuda="Podés asignar varias personas a la misma tarea.">
+              <SelectorResponsables
+                valor={formulario.responsableIds}
+                opciones={perfiles.map((perfil) => ({ id: perfil.id, nombreCompleto: perfil.nombreCompleto }))}
+                onChange={(seleccionados) => setFormulario({ ...formulario, responsableIds: seleccionados })}
+              />
+            </Campo>
+          </div>
           <Campo etiqueta="Prioridad">
             <Selector value={formulario.prioridad} onChange={(evento) => setFormulario({ ...formulario, prioridad: evento.target.value as PrioridadTarea })}>
               <option value="baja">Baja</option>

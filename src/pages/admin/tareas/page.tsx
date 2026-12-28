@@ -245,9 +245,30 @@ export default function AdminTareas() {
                             <i className="ri-chat-3-line text-xs" aria-hidden="true" />
                             {tarea.comentarios}
                           </span>
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-100 text-[9px] font-extrabold text-accent-900" title={tarea.responsableNombre}>
-                            {inicialesDe(tarea.responsableNombre)}
-                          </span>
+                          <div className="flex items-center" title={tarea.responsableNombre}>
+                            {tarea.responsables.length === 0 ? (
+                              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-background-200 text-foreground-500">
+                                <i className="ri-user-line text-[10px]" aria-hidden="true" />
+                              </span>
+                            ) : (
+                              <>
+                                {tarea.responsables.slice(0, 3).map((persona, indice) => (
+                                  <span
+                                    key={persona.id}
+                                    className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-100 text-[9px] font-extrabold text-accent-900 ring-2 ring-background-50"
+                                    style={{ marginLeft: indice === 0 ? 0 : -6 }}
+                                  >
+                                    {inicialesDe(persona.nombre)}
+                                  </span>
+                                ))}
+                                {tarea.responsables.length > 3 ? (
+                                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-background-200 text-[9px] font-extrabold text-foreground-700 ring-2 ring-background-50" style={{ marginLeft: -6 }}>
+                                    +{tarea.responsables.length - 3}
+                                  </span>
+                                ) : null}
+                              </>
+                            )}
+                          </div>
                         </div>
                       </article>
                     ))

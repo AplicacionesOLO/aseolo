@@ -100,8 +100,14 @@ export default function TareaDetalle({
             ) : null}
             <span className="flex items-center gap-1 rounded-full bg-background-100 px-2.5 py-0.5 text-[10px] font-bold text-foreground-600">
               <i className="ri-user-line text-xs" aria-hidden="true" />
-              {tarea.responsableNombre}
+              {tarea.responsables.length > 0 ? 'Responsables' : 'Sin asignar'}
             </span>
+            {tarea.responsables.map((persona) => (
+              <span key={persona.id} className="flex items-center gap-1 rounded-full bg-accent-100 px-2.5 py-0.5 text-[10px] font-bold text-accent-900">
+                <i className="ri-user-star-line text-xs" aria-hidden="true" />
+                {persona.nombre}
+              </span>
+            ))}
           </div>
 
           {tarea.descripcion ? <p className="whitespace-pre-line rounded-xl bg-background-100 p-4 text-sm leading-relaxed text-foreground-700">{tarea.descripcion}</p> : null}

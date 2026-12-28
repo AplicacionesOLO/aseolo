@@ -23,6 +23,7 @@ import {
   EtiquetaEstado,
   Selector,
 } from '@/pages/admin/components/ui';
+import SelectorResponsables from '@/pages/admin/components/SelectorResponsables';
 
 const formularioVacio = {
   puntoAgendaId: '',
@@ -50,7 +51,7 @@ const tareaVacia = {
   titulo: '',
   descripcion: '',
   comiteId: '',
-  responsableId: '',
+  responsableIds: [] as string[],
   fechaLimite: '',
   prioridad: 'media',
 };
@@ -165,7 +166,7 @@ export default function AcuerdosPanel({
         titulo: tarea.titulo,
         descripcion: tarea.descripcion,
         comiteId: tarea.comiteId || null,
-        responsableId: tarea.responsableId || null,
+        responsableIds: tarea.responsableIds,
         fechaLimite: tarea.fechaLimite || null,
         prioridad: tarea.prioridad,
       });
@@ -389,14 +390,15 @@ export default function AcuerdosPanel({
                 ))}
               </Selector>
             </Campo>
-            <Campo etiqueta="Responsable">
-              <Selector value={tarea.responsableId} onChange={(evento) => setTarea({ ...tarea, responsableId: evento.target.value })}>
-                <option value="">Sin asignar</option>
-                {perfiles.map((perfil) => (
-                  <option key={perfil.id} value={perfil.id}>{perfil.nombreCompleto}</option>
-                ))}
-              </Selector>
-            </Campo>
+            <div className="sm:col-span-2">
+              <Campo etiqueta="Responsables" ayuda="Podés asignar varias personas a la misma tarea.">
+                <SelectorResponsables
+                  valor={tarea.responsableIds}
+                  opciones={perfiles.map((perfil) => ({ id: perfil.id, nombreCompleto: perfil.nombreCompleto }))}
+                  onChange={(responsables) => setTarea({ ...tarea, responsableIds: responsables })}
+                />
+              </Campo>
+            </div>
             <Campo etiqueta="Prioridad">
               <Selector value={tarea.prioridad} onChange={(evento) => setTarea({ ...tarea, prioridad: evento.target.value })}>
                 <option value="baja">Baja</option>

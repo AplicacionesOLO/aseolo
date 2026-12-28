@@ -593,7 +593,7 @@ export async function eliminarAcuerdo(id: string): Promise<void> {
 
 export async function convertirAcuerdoEnTarea(
   acuerdoId: string,
-  datos: { titulo: string; descripcion: string; comiteId: string | null; fechaLimite: string | null; prioridad: string; responsableId: string | null },
+  datos: { titulo: string; descripcion: string; comiteId: string | null; fechaLimite: string | null; prioridad: string; responsableIds: string[] },
 ): Promise<string> {
   const { data: acuerdo, error: errorAcuerdo } = await supabase
     .from('acuerdos')
@@ -613,7 +613,7 @@ export async function convertirAcuerdoEnTarea(
       titulo: datos.titulo.trim(),
       descripcion: datos.descripcion.trim() || null,
       comite_id: datos.comiteId,
-      responsable_id: datos.responsableId,
+      responsable_id: datos.responsableIds[0] ?? null,
       prioridad: datos.prioridad,
       estado: 'pendiente',
       fecha_limite: datos.fechaLimite || null,
@@ -632,6 +632,14 @@ export async function convertirAcuerdoEnTarea(
   if (!fila.tarea_id) {
     const { error: errorVinculo } = await supabase.from('acuerdos').update({ tarea_id: tareaId }).eq('id', acuerdoId);
     if (errorVinculo) throw new Error(errorVinculo.message);
+  }
+
+  const responsables = Array.from(new Set(datos.responsableIds.filter(Boolean)));
+  if (responsables.length > 0) {
+    const { error: errorResponsables } = await supabase
+      .from('tarea_responsables')
+      .insert(responsables.map((perfilId) => ({ tarea_id: tareaId, perfil_id: perfilId })));
+    if (errorResponsables) throw new Error(errorResponsables.message);
   }
 
   return tareaId;
