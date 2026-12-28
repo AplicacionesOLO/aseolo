@@ -236,8 +236,13 @@ export default function AcuerdosPanel({
                   {acuerdo.tareasVinculadas.map((tareaVinculada) => (
                     <li key={tareaVinculada.id} className="flex items-start gap-1.5 text-[11px] text-foreground-700">
                       <i className="ri-todo-line mt-0.5 text-xs text-primary-700" aria-hidden="true" />
-                      <Link to="/admin/tareas" className="flex-1 cursor-pointer font-semibold leading-snug hover:text-primary-700 hover:underline">
-                        {tareaVinculada.titulo}
+                      <Link
+                        to={`/admin/tareas?tarea=${tareaVinculada.id}`}
+                        title="Abrir esta tarea"
+                        className="group flex flex-1 cursor-pointer items-start gap-1 font-semibold leading-snug hover:text-primary-700 hover:underline"
+                      >
+                        <span className="flex-1">{tareaVinculada.titulo}</span>
+                        <i className="ri-arrow-right-up-line mt-0.5 shrink-0 text-[11px] text-foreground-400 group-hover:text-primary-700" aria-hidden="true" />
                       </Link>
                     </li>
                   ))}

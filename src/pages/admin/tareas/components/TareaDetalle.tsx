@@ -6,10 +6,19 @@ import {
   agregarComentario,
   listarComentarios,
   listarHistorial,
+  moverTarea,
   type ComentarioTarea,
+  type EstadoTarea,
   type HistorialTarea,
   type TareaFila,
 } from '@/services/adminTareasService';
+
+const estadosTarea: Array<{ id: EstadoTarea; etiqueta: string; icono: string }> = [
+  { id: 'pendiente', etiqueta: 'Pendiente', icono: 'ri-inbox-line' },
+  { id: 'en_progreso', etiqueta: 'En progreso', icono: 'ri-loader-4-line' },
+  { id: 'bloqueado', etiqueta: 'Bloqueado', icono: 'ri-forbid-line' },
+  { id: 'hecho', etiqueta: 'Hecho', icono: 'ri-checkbox-circle-line' },
+];
 import {
   AreaTexto,
   AvisoError,
@@ -40,6 +49,22 @@ export default function TareaDetalle({
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [vista, setVista] = useState<'comentarios' | 'historial'>('comentarios');
+  const [cambiandoEstado, setCambiandoEstado] = useState<EstadoTarea | null>(null);
+
+  const cambiarEstado = async (estado: EstadoTarea) => {
+    if (!tarea || estado === tarea.estado || cambiandoEstado) return;
+    setCambiandoEstado(estado);
+    setError('');
+    try {
+      await moverTarea(tarea.id, estado, tarea.orden);
+      await onActualizado();
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setError('No pudimos cambiar el estado de la tarea.');
+    } finally {
+      setCambiandoEstado(null);
+    }
+  };
 
   useEffect(() => {
     if (!tarea) return;
@@ -108,6 +133,36 @@ export default function TareaDetalle({
                 {persona.nombre}
               </span>
             ))}
+          </div>
+
+          <div className="rounded-xl border border-foreground-950/10 bg-background-50 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-foreground-800">Estado de la tarea</p>
+              <span className="text-[11px] font-semibold text-foreground-500">Se guarda al instante y queda en el historial</span>
+            </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {estadosTarea.map((opcion) => {
+                const activa = tarea.estado === opcion.id;
+                const guardando = cambiandoEstado === opcion.id;
+                return (
+                  <button
+                    key={opcion.id}
+                    type="button"
+                    onClick={() => void cambiarEstado(opcion.id)}
+                    disabled={cambiandoEstado !== null}
+                    aria-pressed={activa}
+                    className={`flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-2 text-[11px] font-bold transition-colors disabled:cursor-wait disabled:opacity-70 ${
+                      activa
+                        ? 'border-primary-600 bg-primary-600 text-background-50'
+                        : 'border-foreground-950/10 bg-background-100 text-foreground-700 hover:border-primary-400 hover:text-primary-800'
+                    }`}
+                  >
+                    <i className={`${guardando ? 'ri-loader-4-line animate-spin' : opcion.icono} text-sm`} aria-hidden="true" />
+                    {opcion.etiqueta}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {tarea.descripcion ? <p className="whitespace-pre-line rounded-xl bg-background-100 p-4 text-sm leading-relaxed text-foreground-700">{tarea.descripcion}</p> : null}

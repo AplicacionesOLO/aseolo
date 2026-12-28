@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { formatFechaCorta, inicialesDe } from '@/lib/format';
 import { listarComites, listarPerfilesAdmin, type ComiteFila, type PerfilAdmin } from '@/services/adminOrganizacionService';
@@ -32,6 +33,7 @@ const prioridades: Array<{ id: 'todas' | PrioridadTarea; etiqueta: string }> = [
 
 export default function AdminTareas() {
   const { perfil } = useAuth();
+  const [parametros, setParametros] = useSearchParams();
   const [filas, setFilas] = useState<TareaFila[]>([]);
   const [comites, setComites] = useState<ComiteFila[]>([]);
   const [perfiles, setPerfiles] = useState<PerfilAdmin[]>([]);
@@ -58,6 +60,8 @@ export default function AdminTareas() {
     try {
       const tareas = await listarTareas();
       setFilas(tareas);
+      // Si el detalle está abierto, lo actualizamos con los datos recién leídos.
+      setDetalle((actual) => (actual ? tareas.find((tarea) => tarea.id === actual.id) ?? actual : actual));
     } catch (errorCapturado) {
       console.error(errorCapturado);
       const detalle = errorCapturado instanceof Error ? errorCapturado.message : '';
@@ -89,6 +93,18 @@ export default function AdminTareas() {
   useEffect(() => {
     void cargar();
   }, []);
+
+  // Permite llegar desde un acuerdo y abrir la tarea ya abierta: /admin/tareas?tarea=<id>
+  useEffect(() => {
+    const tareaSolicitada = parametros.get('tarea');
+    if (!tareaSolicitada || filas.length === 0) return;
+    const encontrada = filas.find((fila) => fila.id === tareaSolicitada);
+    if (!encontrada) return;
+    setDetalle(encontrada);
+    const siguiente = new URLSearchParams(parametros);
+    siguiente.delete('tarea');
+    setParametros(siguiente, { replace: true });
+  }, [parametros, filas, setParametros]);
 
   const visibles = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();

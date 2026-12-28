@@ -153,7 +153,7 @@ export default function TareaFormulario({
               <option value="urgente">Urgente</option>
             </Selector>
           </Campo>
-          <Campo etiqueta="Estado">
+          <Campo etiqueta="Estado" ayuda="Define la columna del tablero. También se puede cambiar desde el detalle de la tarea.">
             <Selector value={formulario.estado} onChange={(evento) => setFormulario({ ...formulario, estado: evento.target.value as EstadoTarea })}>
               <option value="pendiente">Pendiente</option>
               <option value="en_progreso">En progreso</option>
