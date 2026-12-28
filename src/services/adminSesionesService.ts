@@ -49,6 +49,12 @@ export interface AsistenteFila {
   justificacion: string;
 }
 
+export interface AcuerdoTareaResumen {
+  id: string;
+  titulo: string;
+  estado: string;
+}
+
 export interface AcuerdoFila {
   id: string;
   sesionId: string;
@@ -59,6 +65,7 @@ export interface AcuerdoFila {
   votosEnContra: number;
   abstenciones: number;
   tareaId: string | null;
+  tareasVinculadas: AcuerdoTareaResumen[];
   responsableId: string | null;
 }
 
@@ -231,6 +238,51 @@ export async function obtenerSesionDetalle(id: string): Promise<SesionDetalle | 
     ((perfiles ?? []) as Fila[]).forEach((perfil) => nombres.set(texto(perfil.id), texto(perfil.nombre_completo)));
   }
 
+  const acuerdosFilas = (acuerdos ?? []) as Fila[];
+  const acuerdosIds = acuerdosFilas.map((fila) => texto(fila.id)).filter(Boolean);
+  const tareasPorAcuerdo = new Map<string, AcuerdoTareaResumen[]>();
+  const agregarTarea = (acuerdoId: string, tarea: AcuerdoTareaResumen) => {
+    const acumulado = tareasPorAcuerdo.get(acuerdoId) ?? [];
+    if (acumulado.some((item) => item.id === tarea.id)) return;
+    acumulado.push(tarea);
+    tareasPorAcuerdo.set(acuerdoId, acumulado);
+  };
+
+  if (acuerdosIds.length > 0) {
+    const { data: vinculadas } = await supabase
+      .from('tareas')
+      .select('id, titulo, estado, acuerdo_origen_id')
+      .in('acuerdo_origen_id', acuerdosIds)
+      .order('created_at', { ascending: true });
+
+    const filasVinculadas = (vinculadas ?? []) as Fila[];
+    const idsConOrigen = new Set(filasVinculadas.map((fila) => texto(fila.id)));
+    filasVinculadas.forEach((fila) => {
+      agregarTarea(texto(fila.acuerdo_origen_id), {
+        id: texto(fila.id),
+        titulo: texto(fila.titulo, 'Tarea sin título'),
+        estado: texto(fila.estado, 'pendiente'),
+      });
+    });
+
+    // Tareas antiguas cuyo único vínculo es el campo tarea_id del acuerdo.
+    const idsAntiguos = acuerdosFilas
+      .map((fila) => texto(fila.tarea_id))
+      .filter((tareaId) => tareaId !== '' && !idsConOrigen.has(tareaId));
+    if (idsAntiguos.length > 0) {
+      const { data: antiguas } = await supabase.from('tareas').select('id, titulo, estado').in('id', idsAntiguos);
+      ((antiguas ?? []) as Fila[]).forEach((fila) => {
+        const acuerdoFila = acuerdosFilas.find((item) => texto(item.tarea_id) === texto(fila.id));
+        if (!acuerdoFila) return;
+        agregarTarea(texto(acuerdoFila.id), {
+          id: texto(fila.id),
+          titulo: texto(fila.titulo, 'Tarea sin título'),
+          estado: texto(fila.estado, 'pendiente'),
+        });
+      });
+    }
+  }
+
   return {
     sesion,
     puntos: ((puntos ?? []) as Fila[]).map((fila) => ({
@@ -253,7 +305,7 @@ export async function obtenerSesionDetalle(id: string): Promise<SesionDetalle | 
       presente: Boolean(fila.presente),
       justificacion: texto(fila.justificacion),
     })),
-    acuerdos: ((acuerdos ?? []) as Fila[]).map((fila) => ({
+    acuerdos: acuerdosFilas.map((fila) => ({
       id: texto(fila.id),
       sesionId: texto(fila.sesion_id),
       puntoAgendaId: (fila.punto_agenda_id as string | null) ?? null,
@@ -263,6 +315,7 @@ export async function obtenerSesionDetalle(id: string): Promise<SesionDetalle | 
       votosEnContra: aNumero(fila.votos_en_contra),
       abstenciones: aNumero(fila.abstenciones),
       tareaId: (fila.tarea_id as string | null) ?? null,
+      tareasVinculadas: tareasPorAcuerdo.get(texto(fila.id)) ?? [],
       responsableId: (fila.responsable_id as string | null) ?? null,
     })),
     minuta: minuta
@@ -541,7 +594,7 @@ export async function eliminarAcuerdo(id: string): Promise<void> {
 export async function convertirAcuerdoEnTarea(
   acuerdoId: string,
   datos: { titulo: string; descripcion: string; comiteId: string | null; fechaLimite: string | null; prioridad: string; responsableId: string | null },
-): Promise<void> {
+): Promise<string> {
   const { data: acuerdo, error: errorAcuerdo } = await supabase
     .from('acuerdos')
     .select('id, sesion_id, tarea_id')
@@ -552,7 +605,6 @@ export async function convertirAcuerdoEnTarea(
   if (!acuerdo) throw new Error('El acuerdo no existe.');
 
   const fila = acuerdo as Fila;
-  if (fila.tarea_id) throw new Error('Este acuerdo ya tiene una tarea asociada.');
 
   const { data: tarea, error: errorTarea } = await supabase
     .from('tareas')
@@ -574,6 +626,13 @@ export async function convertirAcuerdoEnTarea(
   if (errorTarea) throw new Error(errorTarea.message);
 
   const tareaId = texto((tarea as Fila | null)?.id);
-  const { error: errorVinculo } = await supabase.from('acuerdos').update({ tarea_id: tareaId }).eq('id', acuerdoId);
-  if (errorVinculo) throw new Error(errorVinculo.message);
+  if (!tareaId) return '';
+
+  // Un acuerdo puede generar varias tareas: tarea_id solo guarda la referencia principal.
+  if (!fila.tarea_id) {
+    const { error: errorVinculo } = await supabase.from('acuerdos').update({ tarea_id: tareaId }).eq('id', acuerdoId);
+    if (errorVinculo) throw new Error(errorVinculo.message);
+  }
+
+  return tareaId;
 }

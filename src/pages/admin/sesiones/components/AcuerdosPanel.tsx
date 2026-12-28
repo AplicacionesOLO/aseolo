@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import Modal from '@/components/base/Modal';
 import type { PerfilAdmin } from '@/services/adminOrganizacionService';
 import type { ComiteFila } from '@/services/adminOrganizacionService';
@@ -69,6 +70,8 @@ export default function AcuerdosPanel({
   const [tarea, setTarea] = useState(tareaVacia);
   const [creandoTarea, setCreandoTarea] = useState(false);
   const [errorTarea, setErrorTarea] = useState('');
+  const [tareasCreadas, setTareasCreadas] = useState(0);
+  const [mensajeTarea, setMensajeTarea] = useState('');
 
   const abrirNuevo = () => {
     setEditando(null);
@@ -123,6 +126,14 @@ export default function AcuerdosPanel({
     setAcuerdoATarea(acuerdo);
     setTarea({ ...tareaVacia, titulo: acuerdo.texto.slice(0, 90), descripcion: acuerdo.texto });
     setErrorTarea('');
+    setMensajeTarea('');
+    setTareasCreadas(0);
+  };
+
+  const cerrarTarea = () => {
+    setAcuerdoATarea(null);
+    setTareasCreadas(0);
+    setMensajeTarea('');
   };
 
   const crearTarea = async () => {
@@ -142,7 +153,9 @@ export default function AcuerdosPanel({
         fechaLimite: tarea.fechaLimite || null,
         prioridad: tarea.prioridad,
       });
-      setAcuerdoATarea(null);
+      setTareasCreadas((previo) => previo + 1);
+      setMensajeTarea('Tarea creada. Podés registrar otra tarea para este mismo acuerdo.');
+      setTarea(tareaVacia);
       await onRefresh();
     } catch (errorCapturado) {
       console.error(errorCapturado);
@@ -186,14 +199,26 @@ export default function AcuerdosPanel({
             <article key={acuerdo.id} className="rounded-xl border border-foreground-950/10 bg-background-50 p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <EtiquetaEstado estado={acuerdo.estadoDecision} />
-                {acuerdo.tareaId ? (
+                {acuerdo.tareasVinculadas.length > 0 ? (
                   <span className="flex items-center gap-1 rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-primary-800">
                     <i className="ri-link text-[10px]" aria-hidden="true" />
-                    Tarea creada
+                    {acuerdo.tareasVinculadas.length === 1 ? '1 tarea creada' : `${acuerdo.tareasVinculadas.length} tareas creadas`}
                   </span>
                 ) : null}
               </div>
               <p className="mt-2 text-sm leading-relaxed text-foreground-800">{acuerdo.texto}</p>
+              {acuerdo.tareasVinculadas.length > 0 ? (
+                <ul className="mt-2.5 space-y-1 rounded-lg bg-background-100 p-2">
+                  {acuerdo.tareasVinculadas.map((tareaVinculada) => (
+                    <li key={tareaVinculada.id} className="flex items-start gap-1.5 text-[11px] text-foreground-700">
+                      <i className="ri-todo-line mt-0.5 text-xs text-primary-700" aria-hidden="true" />
+                      <Link to="/admin/tareas" className="flex-1 cursor-pointer font-semibold leading-snug hover:text-primary-700 hover:underline">
+                        {tareaVinculada.titulo}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                 <span className="rounded-full bg-accent-100 px-2 py-0.5 text-accent-900">{acuerdo.votosAFavor} a favor</span>
                 <span className="rounded-full bg-secondary-100 px-2 py-0.5 text-secondary-900">{acuerdo.votosEnContra} en contra</span>
@@ -209,7 +234,16 @@ export default function AcuerdosPanel({
                     <i className="ri-todo-line text-sm" aria-hidden="true" />
                     Convertir en tarea
                   </button>
-                ) : null}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => abrirTarea(acuerdo)}
+                    className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-primary-600 px-3 py-1.5 text-[11px] font-bold text-background-50 hover:bg-primary-700"
+                  >
+                    <i className="ri-add-line text-sm" aria-hidden="true" />
+                    Agregar otra tarea
+                  </button>
+                )}
                 <button type="button" onClick={() => abrirEdicion(acuerdo)} className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-background-100 px-3 py-1.5 text-[11px] font-bold text-foreground-700 hover:bg-background-200">
                   <i className="ri-edit-line text-sm" aria-hidden="true" />
                   Editar
@@ -265,9 +299,14 @@ export default function AcuerdosPanel({
         </div>
       </Modal>
 
-      <Modal open={acuerdoATarea !== null} onClose={() => setAcuerdoATarea(null)} title="Convertir acuerdo en tarea" description="La tarea conserva el vínculo con la sesión y el acuerdo de origen." wide>
+      <Modal open={acuerdoATarea !== null} onClose={cerrarTarea} title="Convertir acuerdo en tarea" description="Un acuerdo puede generar todas las tareas que necesites: cada una conserva el vínculo con la sesión y el acuerdo de origen." wide>
         <div className="space-y-4">
           {errorTarea ? <AvisoError mensaje={errorTarea} /> : null}
+          {mensajeTarea ? (
+            <p className="rounded-lg bg-primary-100 px-3 py-2 text-xs font-semibold text-primary-800">
+              {tareasCreadas === 1 ? 'Tarea creada' : `${tareasCreadas} tareas creadas`}. {mensajeTarea}
+            </p>
+          ) : null}
           <Campo etiqueta="Título de la tarea">
             <Entrada value={tarea.titulo} onChange={(evento) => setTarea({ ...tarea, titulo: evento.target.value })} />
           </Campo>
@@ -304,9 +343,11 @@ export default function AcuerdosPanel({
             </Campo>
           </div>
           <div className="flex flex-col-reverse gap-2 border-t border-foreground-950/10 pt-4 sm:flex-row sm:justify-end">
-            <BotonSecundario type="button" onClick={() => setAcuerdoATarea(null)} disabled={creandoTarea}>Cancelar</BotonSecundario>
+            <BotonSecundario type="button" onClick={cerrarTarea} disabled={creandoTarea}>
+              {tareasCreadas > 0 ? 'Cerrar' : 'Cancelar'}
+            </BotonSecundario>
             <BotonPrimario type="button" onClick={() => void crearTarea()} disabled={creandoTarea} icono="ri-todo-line">
-              {creandoTarea ? 'Creando…' : 'Crear tarea'}
+              {creandoTarea ? 'Creando…' : tareasCreadas > 0 ? 'Crear otra tarea' : 'Crear tarea'}
             </BotonPrimario>
           </div>
         </div>
