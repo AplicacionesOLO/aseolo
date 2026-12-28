@@ -141,14 +141,26 @@ export function EstadoVacio({ titulo, mensaje, icono = 'ri-inbox-line' }: { titu
   );
 }
 
-export function AvisoError({ mensaje }: { mensaje: string }) {
+export function AvisoError({ mensaje, onReintentar }: { mensaje: string; onReintentar?: () => void }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded-xl border border-secondary-300 bg-secondary-50 px-3.5 py-3 text-xs leading-relaxed text-secondary-950"
+      className="flex flex-col gap-2 rounded-xl border border-secondary-300 bg-secondary-50 px-3.5 py-3 text-xs leading-relaxed text-secondary-950 sm:flex-row sm:items-start sm:justify-between"
     >
-      <i className="ri-error-warning-line mt-0.5 text-base" aria-hidden="true" />
-      <span>{mensaje}</span>
+      <span className="flex items-start gap-2">
+        <i className="ri-error-warning-line mt-0.5 text-base" aria-hidden="true" />
+        <span>{mensaje}</span>
+      </span>
+      {onReintentar ? (
+        <button
+          type="button"
+          onClick={onReintentar}
+          className="flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-secondary-400 bg-background-50 px-3 py-1 text-[11px] font-bold text-secondary-900 transition-colors hover:bg-secondary-100"
+        >
+          <i className="ri-refresh-line text-sm" aria-hidden="true" />
+          Reintentar
+        </button>
+      ) : null}
     </div>
   );
 }

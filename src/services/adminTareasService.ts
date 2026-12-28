@@ -55,6 +55,27 @@ function prioridadTarea(valor: unknown): PrioridadTarea {
   return valor === 'baja' || valor === 'alta' || valor === 'urgente' ? valor : 'media';
 }
 
+type RespuestaConsulta = { data: unknown[] | null; error: { message: string } | null };
+
+/** Lee una consulta auxiliar sin romper la carga principal si falla. */
+async function leerSeguro(consulta: PromiseLike<RespuestaConsulta>, etiqueta: string): Promise<Fila[]> {
+  try {
+    const { data, error } = await consulta;
+    if (error) {
+      console.warn(`No se pudo leer ${etiqueta}: ${error.message}`);
+      return [];
+    }
+    return (data ?? []) as Fila[];
+  } catch (fallo) {
+    console.warn(`No se pudo leer ${etiqueta}`, fallo);
+    return [];
+  }
+}
+
+function vacio(): Promise<RespuestaConsulta> {
+  return Promise.resolve({ data: [] as Fila[], error: null });
+}
+
 export async function listarTareas(): Promise<TareaFila[]> {
   const { data, error } = await supabase.from('tareas').select('*').order('orden', { ascending: true });
   if (error) throw new Error(error.message);
@@ -65,16 +86,16 @@ export async function listarTareas(): Promise<TareaFila[]> {
   const comiteIds = Array.from(new Set(filas.map((fila) => texto(fila.comite_id)).filter(Boolean)));
 
   const [comites, vinculos, comentarios] = await Promise.all([
-    comiteIds.length ? supabase.from('comites').select('id, nombre').in('id', comiteIds) : Promise.resolve({ data: [] as Fila[] }),
+    comiteIds.length ? leerSeguro(supabase.from('comites').select('id, nombre').in('id', comiteIds), 'comités') : vacio(),
     ids.length
-      ? supabase.from('tarea_responsables').select('tarea_id, perfil_id').in('tarea_id', ids)
-      : Promise.resolve({ data: [] as Fila[] }),
-    ids.length ? supabase.from('comentarios_tarea').select('id, tarea_id').in('tarea_id', ids) : Promise.resolve({ data: [] as Fila[] }),
+      ? leerSeguro(supabase.from('tarea_responsables').select('tarea_id, perfil_id').in('tarea_id', ids), 'responsables')
+      : vacio(),
+    ids.length ? leerSeguro(supabase.from('comentarios_tarea').select('id, tarea_id').in('tarea_id', ids), 'comentarios') : vacio(),
   ]);
 
   // Responsables por tarea: la tabla de vínculos manda y el campo antiguo sirve de respaldo.
   const responsablesPorTarea = new Map<string, string[]>();
-  ((vinculos.data ?? []) as Fila[]).forEach((fila) => {
+  vinculos.forEach((fila) => {
     const tareaId = texto(fila.tarea_id);
     const perfilId = texto(fila.perfil_id);
     if (!tareaId || !perfilId) return;
@@ -92,13 +113,13 @@ export async function listarTareas(): Promise<TareaFila[]> {
   const perfilIds = Array.from(new Set(Array.from(responsablesPorTarea.values()).flat()));
   const nombres = new Map<string, string>();
   if (perfilIds.length > 0) {
-    const { data: perfiles } = await supabase.from('perfiles').select('id, nombre_completo').in('id', perfilIds);
-    ((perfiles ?? []) as Fila[]).forEach((perfil) => nombres.set(texto(perfil.id), texto(perfil.nombre_completo)));
+    const perfiles = await leerSeguro(supabase.from('perfiles').select('id, nombre_completo').in('id', perfilIds), 'perfiles');
+    perfiles.forEach((perfil) => nombres.set(texto(perfil.id), texto(perfil.nombre_completo)));
   }
 
-  const nombreComite = new Map(((comites ?? []) as Fila[]).map((fila) => [texto(fila.id), texto(fila.nombre)]));
+  const nombreComite = new Map(comites.map((fila) => [texto(fila.id), texto(fila.nombre)]));
   const conteoComentarios = new Map<string, number>();
-  ((comentarios.data ?? []) as Fila[]).forEach((fila) => {
+  comentarios.forEach((fila) => {
     const id = texto(fila.tarea_id);
     conteoComentarios.set(id, (conteoComentarios.get(id) ?? 0) + 1);
   });

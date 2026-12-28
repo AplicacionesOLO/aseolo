@@ -56,16 +56,34 @@ export default function AdminTareas() {
     setCargando(true);
     setError('');
     try {
-      const [tareas, listaComites, listaPerfiles] = await Promise.all([listarTareas(), listarComites(), listarPerfilesAdmin()]);
+      const tareas = await listarTareas();
       setFilas(tareas);
-      setComites(listaComites);
-      setPerfiles(listaPerfiles);
     } catch (errorCapturado) {
       console.error(errorCapturado);
-      setError('No pudimos cargar el backlog de tareas.');
-    } finally {
+      const detalle = errorCapturado instanceof Error ? errorCapturado.message : '';
+      setError(
+        detalle
+          ? `No pudimos cargar el backlog de tareas (${detalle}).`
+          : 'No pudimos cargar el backlog de tareas.',
+      );
       setCargando(false);
+      return;
     }
+
+    // Los catálogos (comités y personas) son auxiliares: si fallan, el tablero igual abre.
+    const [listaComites, listaPerfiles] = await Promise.all([
+      listarComites().catch((fallo) => {
+        console.warn('No se pudieron cargar los comités', fallo);
+        return [] as ComiteFila[];
+      }),
+      listarPerfilesAdmin().catch((fallo) => {
+        console.warn('No se pudieron cargar los perfiles', fallo);
+        return [] as PerfilAdmin[];
+      }),
+    ]);
+    setComites(listaComites);
+    setPerfiles(listaPerfiles);
+    setCargando(false);
   };
 
   useEffect(() => {
@@ -170,7 +188,7 @@ export default function AdminTareas() {
         <span className="text-xs font-semibold text-foreground-500 lg:ml-auto">{visibles.length} tareas en el tablero</span>
       </div>
 
-      {error ? <AvisoError mensaje={error} /> : null}
+      {error ? <AvisoError mensaje={error} onReintentar={() => void cargar()} /> : null}
 
       {cargando ? (
         <Cargando texto="Cargando el tablero…" />
