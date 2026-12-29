@@ -1,12 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Modal from '@/components/base/Modal';
 import type { PerfilAdmin } from '@/services/adminOrganizacionService';
+import { listarTareas, listarVinculosPuntoTareas, type TareaFila } from '@/services/adminTareasService';
 import {
   eliminarPunto,
   guardarPunto,
+  type AcuerdoFila,
+  type AcuerdoTareaResumen,
   type EstadoDecision,
   type PuntoAgenda,
 } from '@/services/adminSesionesService';
+import PuntoTareasVinculadas from '@/pages/admin/sesiones/components/PuntoTareasVinculadas';
 import {
   AreaTexto,
   AvisoError,
@@ -31,13 +36,21 @@ export default function AgendaPanel({
   sesionId,
   puntos,
   perfiles,
+  acuerdos,
   onRefresh,
 }: {
   sesionId: string;
   puntos: PuntoAgenda[];
   perfiles: PerfilAdmin[];
+  acuerdos: AcuerdoFila[];
   onRefresh: () => Promise<void>;
 }) {
+  const ubicacion = useLocation();
+  const [puntoConTareas, setPuntoConTareas] = useState<string | null>(null);
+  const [tareas, setTareas] = useState<TareaFila[] | null>(null);
+  const [vinculos, setVinculos] = useState<Record<string, string[]>>({});
+  const [errorTareas, setErrorTareas] = useState('');
+
   const [modalAbierto, setModalAbierto] = useState(false);
   const [editando, setEditando] = useState<PuntoAgenda | null>(null);
   const [formulario, setFormulario] = useState(formularioVacio);
@@ -46,6 +59,79 @@ export default function AgendaPanel({
   const [errorFormulario, setErrorFormulario] = useState('');
   const [paraEliminar, setParaEliminar] = useState<PuntoAgenda | null>(null);
   const [eliminando, setEliminando] = useState(false);
+
+  const cargarVinculos = async () => {
+    if (puntos.length === 0) {
+      setVinculos({});
+      return;
+    }
+    try {
+      setVinculos(await listarVinculosPuntoTareas(puntos.map((punto) => punto.id)));
+    } catch (errorCapturado) {
+      console.warn('No se pudieron leer las tareas vinculadas a la agenda', errorCapturado);
+    }
+  };
+
+  const cargarTareas = async () => {
+    if (tareas !== null) return;
+    try {
+      setTareas(await listarTareas());
+      setErrorTareas('');
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setErrorTareas('No pudimos cargar la lista de tareas.');
+      setTareas([]);
+    }
+  };
+
+  const abrirTareas = async (puntoId: string) => {
+    if (puntoConTareas === puntoId) {
+      setPuntoConTareas(null);
+      return;
+    }
+    setPuntoConTareas(puntoId);
+    await cargarTareas();
+  };
+
+  const actualizarVinculos = async () => {
+    await cargarVinculos();
+    await onRefresh();
+  };
+
+  useEffect(() => {
+    void cargarVinculos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sesionId, puntos.length]);
+
+  // Al volver desde una tarea, abrimos de nuevo el punto desde el que se salió.
+  useEffect(() => {
+    const destino = ubicacion.hash.replace('#', '');
+    if (!destino.startsWith('punto-')) return;
+    const puntoId = destino.slice('punto-'.length);
+    setPuntoConTareas(puntoId);
+    void cargarTareas();
+    const elemento = document.getElementById(destino);
+    if (elemento) elemento.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ubicacion.hash, puntos.length]);
+
+  // Tareas que ya vienen desde los acuerdos del punto (no requieren vínculo manual).
+  const tareasDeAcuerdos = (puntoId: string): AcuerdoTareaResumen[] => {
+    const mapa = new Map<string, AcuerdoTareaResumen>();
+    acuerdos
+      .filter((acuerdo) => acuerdo.puntoAgendaId === puntoId)
+      .forEach((acuerdo) => {
+        acuerdo.tareasVinculadas.forEach((tarea) => {
+          if (!mapa.has(tarea.id)) mapa.set(tarea.id, tarea);
+        });
+      });
+    return Array.from(mapa.values());
+  };
+
+  const contarTareas = (puntoId: string): number => {
+    const manuales = vinculos[puntoId] ?? [];
+    return manuales.length + tareasDeAcuerdos(puntoId).filter((tarea) => !manuales.includes(tarea.id)).length;
+  };
 
   // Si el ponente guardado no está en la lista de personas, lo conservamos como opción propia.
   const ponenteFueraDeLista =
@@ -144,8 +230,11 @@ export default function AgendaPanel({
         <EstadoVacio titulo="Agenda vacía" mensaje="Agregá los puntos que se tratarán en la sesión." icono="ri-list-ordered" />
       ) : (
         <ol className="space-y-2">
-          {puntos.map((punto, indice) => (
-            <li key={punto.id} className="flex gap-3 rounded-xl border border-foreground-950/10 bg-background-50 p-3.5">
+          {puntos.map((punto, indice) => {
+            const tareasDelPunto = contarTareas(punto.id);
+            return (
+            <li key={punto.id} id={`punto-${punto.id}`} className="scroll-mt-24 rounded-xl border border-foreground-950/10 bg-background-50 p-3.5 transition-colors">
+              <div className="flex gap-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground-950 text-xs font-extrabold text-background-50">
                 {indice + 1}
               </span>
@@ -156,6 +245,20 @@ export default function AgendaPanel({
                 </div>
                 {punto.descripcion ? <p className="mt-1 text-xs leading-relaxed text-foreground-600">{punto.descripcion}</p> : null}
                 {punto.ponente ? <p className="mt-1 text-[11px] text-foreground-500">Ponente: {punto.ponente}</p> : null}
+                <button
+                  type="button"
+                  onClick={() => void abrirTareas(punto.id)}
+                  aria-expanded={puntoConTareas === punto.id}
+                  className={`mt-2 flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    puntoConTareas === punto.id
+                      ? 'bg-primary-100 text-primary-900'
+                      : 'bg-background-100 text-foreground-600 hover:bg-background-200'
+                  }`}
+                >
+                  <i className="ri-checkbox-multiple-line text-sm" aria-hidden="true" />
+                  {tareasDelPunto === 0 ? 'Ver tareas' : `${tareasDelPunto} ${tareasDelPunto === 1 ? 'tarea' : 'tareas'}`}
+                  <i className={puntoConTareas === punto.id ? 'ri-arrow-up-s-line text-sm' : 'ri-arrow-down-s-line text-sm'} aria-hidden="true" />
+                </button>
               </div>
               <div className="flex shrink-0 flex-col items-center gap-0.5">
                 <div className="flex">
@@ -175,8 +278,28 @@ export default function AgendaPanel({
                   </button>
                 </div>
               </div>
+              </div>
+              {puntoConTareas === punto.id ? (
+                errorTareas ? (
+                  <p className="mt-3 rounded-lg bg-secondary-50 px-3 py-2 text-[11px] font-semibold text-secondary-900">{errorTareas}</p>
+                ) : tareas === null ? (
+                  <p className="mt-3 flex items-center gap-2 rounded-lg bg-background-100 px-3 py-2 text-[11px] font-semibold text-foreground-600">
+                    <i className="ri-loader-4-line animate-spin text-sm text-primary-600" aria-hidden="true" />
+                    Cargando tareas…
+                  </p>
+                ) : (
+                  <PuntoTareasVinculadas
+                    puntoId={punto.id}
+                    tareas={tareas}
+                    tareasDeAcuerdos={tareasDeAcuerdos(punto.id)}
+                    vinculadas={vinculos[punto.id] ?? []}
+                    onCambio={actualizarVinculos}
+                  />
+                )
+              ) : null}
             </li>
-          ))}
+            );
+          })}
         </ol>
       )}
 

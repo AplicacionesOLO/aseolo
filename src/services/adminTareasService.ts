@@ -152,6 +152,46 @@ export async function listarTareas(): Promise<TareaFila[]> {
   });
 }
 
+/** Tareas vinculadas manualmente a cada punto de agenda de una sesión. */
+export async function listarVinculosPuntoTareas(puntoIds: string[]): Promise<Record<string, string[]>> {
+  if (puntoIds.length === 0) return {};
+  const filas = await leerSeguro(
+    supabase.from('punto_agenda_tareas').select('punto_id, tarea_id').in('punto_id', puntoIds),
+    'tareas de la agenda',
+  );
+  const mapa: Record<string, string[]> = {};
+  filas.forEach((fila) => {
+    const puntoId = texto(fila.punto_id);
+    const tareaId = texto(fila.tarea_id);
+    if (!puntoId || !tareaId) return;
+    const lista = mapa[puntoId] ?? [];
+    if (!lista.includes(tareaId)) lista.push(tareaId);
+    mapa[puntoId] = lista;
+  });
+  return mapa;
+}
+
+export async function vincularTareasAPunto(puntoId: string, tareaIds: string[]): Promise<void> {
+  const unicos = Array.from(new Set(tareaIds.filter(Boolean)));
+  if (unicos.length === 0) return;
+  const { error } = await supabase
+    .from('punto_agenda_tareas')
+    .upsert(
+      unicos.map((tareaId) => ({ punto_id: puntoId, tarea_id: tareaId })),
+      { onConflict: 'punto_id,tarea_id', ignoreDuplicates: true },
+    );
+  if (error) throw new Error(error.message);
+}
+
+export async function desvincularTareaDePunto(puntoId: string, tareaId: string): Promise<void> {
+  const { error } = await supabase
+    .from('punto_agenda_tareas')
+    .delete()
+    .eq('punto_id', puntoId)
+    .eq('tarea_id', tareaId);
+  if (error) throw new Error(error.message);
+}
+
 export interface EntradaTarea {
   id?: string;
   titulo: string;
