@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Modal from '@/components/base/Modal';
+import type { PerfilAdmin } from '@/services/adminOrganizacionService';
 import {
   eliminarPunto,
   guardarPunto,
@@ -29,10 +30,12 @@ const formularioVacio = {
 export default function AgendaPanel({
   sesionId,
   puntos,
+  perfiles,
   onRefresh,
 }: {
   sesionId: string;
   puntos: PuntoAgenda[];
+  perfiles: PerfilAdmin[];
   onRefresh: () => Promise<void>;
 }) {
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -43,6 +46,11 @@ export default function AgendaPanel({
   const [errorFormulario, setErrorFormulario] = useState('');
   const [paraEliminar, setParaEliminar] = useState<PuntoAgenda | null>(null);
   const [eliminando, setEliminando] = useState(false);
+
+  // Si el ponente guardado no está en la lista de personas, lo conservamos como opción propia.
+  const ponenteFueraDeLista =
+    formulario.ponente.trim() !== '' &&
+    !perfiles.some((perfil) => perfil.nombreCompleto === formulario.ponente.trim());
 
   const abrirNuevo = () => {
     setEditando(null);
@@ -182,8 +190,14 @@ export default function AgendaPanel({
             <AreaTexto rows={3} value={formulario.descripcion} onChange={(evento) => setFormulario({ ...formulario, descripcion: evento.target.value })} />
           </Campo>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Campo etiqueta="Ponente">
-              <Entrada value={formulario.ponente} onChange={(evento) => setFormulario({ ...formulario, ponente: evento.target.value })} />
+            <Campo etiqueta="Ponente" ayuda="Elegí a quién presenta el punto; la lista trae a las personas del área interna.">
+              <Selector value={formulario.ponente} onChange={(evento) => setFormulario({ ...formulario, ponente: evento.target.value })}>
+                <option value="">Sin ponente asignado</option>
+                {ponenteFueraDeLista ? <option value={formulario.ponente}>{formulario.ponente} (externo)</option> : null}
+                {perfiles.map((perfil) => (
+                  <option key={perfil.id} value={perfil.nombreCompleto}>{perfil.nombreCompleto}</option>
+                ))}
+              </Selector>
             </Campo>
             <Campo etiqueta="Estado de la decisión">
               <Selector value={formulario.estadoDecision} onChange={(evento) => setFormulario({ ...formulario, estadoDecision: evento.target.value as EstadoDecision })}>

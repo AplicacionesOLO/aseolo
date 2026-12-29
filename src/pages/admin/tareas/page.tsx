@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { formatFechaCorta, inicialesDe } from '@/lib/format';
 import { listarComites, listarPerfilesAdmin, type ComiteFila, type PerfilAdmin } from '@/services/adminOrganizacionService';
@@ -31,9 +31,40 @@ const prioridades: Array<{ id: 'todas' | PrioridadTarea; etiqueta: string }> = [
   { id: 'baja', etiqueta: 'Baja' },
 ];
 
+type FiltroVencimiento = 'todas' | 'vencidas' | 'vigentes' | 'sin_fecha';
+type OrdenTareas = 'prioridad' | 'fecha_asc' | 'fecha_desc' | 'recientes';
+
+const filtrosVencimiento: Array<{ id: FiltroVencimiento; etiqueta: string; icono: string }> = [
+  { id: 'todas', etiqueta: 'Todas', icono: 'ri-list-check' },
+  { id: 'vencidas', etiqueta: 'Vencidas', icono: 'ri-alarm-warning-line' },
+  { id: 'vigentes', etiqueta: 'Vigentes', icono: 'ri-calendar-check-line' },
+  { id: 'sin_fecha', etiqueta: 'Sin fecha', icono: 'ri-calendar-close-line' },
+];
+
+const ordenes: Array<{ id: OrdenTareas; etiqueta: string }> = [
+  { id: 'prioridad', etiqueta: 'Orden del tablero' },
+  { id: 'fecha_asc', etiqueta: 'Fecha límite: más próxima' },
+  { id: 'fecha_desc', etiqueta: 'Fecha límite: más lejana' },
+  { id: 'recientes', etiqueta: 'Creadas recientemente' },
+];
+
+/** Fecha de hoy en formato YYYY-MM-DD, con la zona horaria del navegador. */
+function fechaDeHoy(): string {
+  const ahora = new Date();
+  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+}
+
+/** Una tarea está vencida cuando pasó su fecha límite y todavía no se completó. */
+function estaVencida(tarea: TareaFila, hoy: string): boolean {
+  const fecha = tarea.fechaLimite;
+  return fecha !== null && fecha !== '' && fecha < hoy && tarea.estado !== 'hecho';
+}
+
 export default function AdminTareas() {
   const { perfil } = useAuth();
+  const navegar = useNavigate();
   const [parametros, setParametros] = useSearchParams();
+  const hoy = fechaDeHoy();
   const [filas, setFilas] = useState<TareaFila[]>([]);
   const [comites, setComites] = useState<ComiteFila[]>([]);
   const [perfiles, setPerfiles] = useState<PerfilAdmin[]>([]);
@@ -42,7 +73,11 @@ export default function AdminTareas() {
 
   const [filtroComite, setFiltroComite] = useState('todos');
   const [filtroPrioridad, setFiltroPrioridad] = useState<'todas' | PrioridadTarea>('todas');
+  const [filtroVencimiento, setFiltroVencimiento] = useState<FiltroVencimiento>('todas');
+  const [orden, setOrden] = useState<OrdenTareas>('prioridad');
   const [busqueda, setBusqueda] = useState('');
+  // Ruta desde donde se abrió la tarea (por ejemplo, la pestaña de acuerdos).
+  const [origen, setOrigen] = useState<string | null>(null);
 
   const [arrastrando, setArrastrando] = useState<string | null>(null);
   const [columnaSobre, setColumnaSobre] = useState<EstadoTarea | null>(null);
@@ -94,8 +129,10 @@ export default function AdminTareas() {
     void cargar();
   }, []);
 
-  // Permite llegar desde un acuerdo y abrir la tarea ya abierta: /admin/tareas?tarea=<id>
+  // Permite llegar desde un acuerdo y abrir la tarea ya abierta: /admin/tareas?tarea=<id>&volver=<ruta>
   useEffect(() => {
+    const volver = parametros.get('volver');
+    if (volver) setOrigen(volver);
     const tareaSolicitada = parametros.get('tarea');
     if (!tareaSolicitada || filas.length === 0) return;
     const encontrada = filas.find((fila) => fila.id === tareaSolicitada);
@@ -103,18 +140,63 @@ export default function AdminTareas() {
     setDetalle(encontrada);
     const siguiente = new URLSearchParams(parametros);
     siguiente.delete('tarea');
+    siguiente.delete('volver');
     setParametros(siguiente, { replace: true });
   }, [parametros, filas, setParametros]);
 
+  const volverAlOrigen = () => {
+    if (!origen) return;
+    const destino = origen;
+    setOrigen(null);
+    navegar(destino);
+  };
+
+  const cerrarDetalle = () => {
+    setDetalle(null);
+    volverAlOrigen();
+  };
+
   const visibles = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
-    return filas.filter((fila) => {
+    const filtradas = filas.filter((fila) => {
       const coincideComite = filtroComite === 'todos' || fila.comiteId === filtroComite;
       const coincidePrioridad = filtroPrioridad === 'todas' || fila.prioridad === filtroPrioridad;
       const coincideTexto = texto === '' || fila.titulo.toLowerCase().includes(texto) || fila.responsableNombre.toLowerCase().includes(texto);
-      return coincideComite && coincidePrioridad && coincideTexto;
+      const conFecha = Boolean(fila.fechaLimite);
+      const coincideVencimiento =
+        filtroVencimiento === 'todas'
+          ? true
+          : filtroVencimiento === 'vencidas'
+            ? estaVencida(fila, hoy)
+            : filtroVencimiento === 'vigentes'
+              ? conFecha && !estaVencida(fila, hoy)
+              : !conFecha;
+      return coincideComite && coincidePrioridad && coincideTexto && coincideVencimiento;
     });
-  }, [filas, filtroComite, filtroPrioridad, busqueda]);
+
+    const ordenadas = [...filtradas];
+    if (orden === 'fecha_asc') {
+      ordenadas.sort((a, b) => (a.fechaLimite ?? '9999-12-31').localeCompare(b.fechaLimite ?? '9999-12-31'));
+    } else if (orden === 'fecha_desc') {
+      ordenadas.sort((a, b) => (b.fechaLimite ?? '0000-01-01').localeCompare(a.fechaLimite ?? '0000-01-01'));
+    } else if (orden === 'recientes') {
+      ordenadas.sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+    }
+    return ordenadas;
+  }, [filas, filtroComite, filtroPrioridad, filtroVencimiento, orden, busqueda, hoy]);
+
+  const conteosFecha = useMemo(() => {
+    const conteo = { todas: filas.length, vencidas: 0, vigentes: 0, sin_fecha: 0 };
+    filas.forEach((fila) => {
+      if (!fila.fechaLimite) {
+        conteo.sin_fecha += 1;
+        return;
+      }
+      if (estaVencida(fila, hoy)) conteo.vencidas += 1;
+      else conteo.vigentes += 1;
+    });
+    return conteo;
+  }, [filas, hoy]);
 
   const porColumna = (estado: EstadoTarea) => visibles.filter((tarea) => tarea.estado === estado);
 
@@ -157,6 +239,7 @@ export default function AdminTareas() {
       setParaEliminar(null);
       setDetalle(null);
       await cargar();
+      volverAlOrigen();
     } catch (errorCapturado) {
       console.error(errorCapturado);
       setError('No pudimos eliminar la tarea.');
@@ -176,6 +259,23 @@ export default function AdminTareas() {
           </BotonPrimario>
         }
       />
+
+      {origen ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-primary-200 bg-primary-50 px-3.5 py-2.5 text-xs font-semibold text-primary-900 sm:flex-row sm:items-center">
+          <span className="flex items-center gap-1.5">
+            <i className="ri-arrow-left-line text-sm" aria-hidden="true" />
+            Abriste esta tarea desde los acuerdos. Al cerrarla volvés al mismo lugar donde estabas.
+          </span>
+          <button
+            type="button"
+            onClick={volverAlOrigen}
+            className="flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full bg-primary-600 px-3 py-1.5 text-[11px] font-bold text-background-50 hover:bg-primary-700 sm:ml-auto"
+          >
+            <i className="ri-arrow-go-back-line text-sm" aria-hidden="true" />
+            Volver ahora
+          </button>
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
         <div className="relative w-full lg:w-64">
@@ -202,6 +302,41 @@ export default function AdminTareas() {
           </Selector>
         </div>
         <span className="text-xs font-semibold text-foreground-500 lg:ml-auto">{visibles.length} tareas en el tablero</span>
+      </div>
+
+      <div className="flex flex-col gap-2.5 rounded-xl border border-foreground-950/10 bg-background-50 p-2.5 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {filtrosVencimiento.map((opcion) => {
+            const activo = filtroVencimiento === opcion.id;
+            return (
+              <button
+                key={opcion.id}
+                type="button"
+                onClick={() => setFiltroVencimiento(opcion.id)}
+                aria-pressed={activo}
+                className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                  activo ? 'bg-foreground-950 text-background-50' : 'bg-background-100 text-foreground-600 hover:bg-background-200'
+                }`}
+              >
+                <i className={`${opcion.icono} text-sm`} aria-hidden="true" />
+                {opcion.etiqueta}
+                <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activo ? 'bg-background-50/20 text-background-50' : 'bg-background-50 text-foreground-600'}`}>
+                  {conteosFecha[opcion.id]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-1.5 sm:ml-auto">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-background-100 text-foreground-600">
+            <i className="ri-sort-desc text-sm" aria-hidden="true" />
+          </span>
+          <Selector value={orden} onChange={(evento) => setOrden(evento.target.value as OrdenTareas)} className="!bg-background-100">
+            {ordenes.map((opcion) => (
+              <option key={opcion.id} value={opcion.id}>{opcion.etiqueta}</option>
+            ))}
+          </Selector>
+        </div>
       </div>
 
       {error ? <AvisoError mensaje={error} onReintentar={() => void cargar()} /> : null}
@@ -274,6 +409,12 @@ export default function AdminTareas() {
                             {formatFechaCorta(tarea.fechaLimite)}
                           </p>
                         ) : null}
+                        {estaVencida(tarea, hoy) ? (
+                          <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-secondary-100 px-2 py-0.5 text-[10px] font-bold text-secondary-900">
+                            <i className="ri-alarm-warning-line text-xs" aria-hidden="true" />
+                            Vencida
+                          </p>
+                        ) : null}
                         <div className="mt-2 flex items-center justify-between border-t border-foreground-950/5 pt-2">
                           <span className="flex items-center gap-1 text-[10px] font-semibold text-foreground-500">
                             <i className="ri-chat-3-line text-xs" aria-hidden="true" />
@@ -321,13 +462,17 @@ export default function AdminTareas() {
         perfiles={perfiles}
         estadoInicial={estadoInicial}
         onClose={() => setFormularioAbierto(false)}
-        onGuardado={cargar}
+        onGuardado={async () => {
+          await cargar();
+          // Si veníamos de los acuerdos y guardamos la edición, volvemos al punto de partida.
+          if (editando) volverAlOrigen();
+        }}
       />
 
       <TareaDetalle
         tarea={detalle}
         perfilId={perfil?.id ?? null}
-        onClose={() => setDetalle(null)}
+        onClose={cerrarDetalle}
         onEditar={abrirEdicion}
         onEliminar={(tarea) => setParaEliminar(tarea)}
         onActualizado={cargar}

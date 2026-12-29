@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import Modal from '@/components/base/Modal';
 import type { PerfilAdmin } from '@/services/adminOrganizacionService';
 import type { ComiteFila } from '@/services/adminOrganizacionService';
@@ -71,6 +71,19 @@ export default function AcuerdosPanel({
   perfiles: PerfilAdmin[];
   onRefresh: () => Promise<void>;
 }) {
+  const ubicacion = useLocation();
+  // Guardamos la ruta exacta (pestaña y acuerdo incluidos) para que la tarea sepa a dónde volver.
+  const volverAlAcuerdo = (acuerdoId: string) =>
+    encodeURIComponent(`${ubicacion.pathname}${ubicacion.search}#acuerdo-${acuerdoId}`);
+
+  // Al volver desde una tarea, dejamos a la vista el acuerdo del que se salió.
+  useEffect(() => {
+    const destino = ubicacion.hash.replace('#', '');
+    if (!destino) return;
+    const elemento = document.getElementById(destino);
+    if (elemento) elemento.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [ubicacion.hash]);
+
   const [modalAbierto, setModalAbierto] = useState(false);
   const [editando, setEditando] = useState<AcuerdoFila | null>(null);
   const [formulario, setFormulario] = useState(formularioVacio);
@@ -213,7 +226,7 @@ export default function AcuerdosPanel({
       ) : (
         <div className="space-y-2.5">
           {acuerdos.map((acuerdo) => (
-            <article key={acuerdo.id} className="rounded-xl border border-foreground-950/10 bg-background-50 p-4">
+            <article key={acuerdo.id} id={`acuerdo-${acuerdo.id}`} className="scroll-mt-24 rounded-xl border border-foreground-950/10 bg-background-50 p-4">
               <div className="flex flex-wrap items-center gap-2">
                 {tieneVotacionRegistrada(acuerdo) ? (
                   <EtiquetaEstado estado={acuerdo.estadoDecision} />
@@ -237,7 +250,7 @@ export default function AcuerdosPanel({
                     <li key={tareaVinculada.id} className="flex items-start gap-1.5 text-[11px] text-foreground-700">
                       <i className="ri-todo-line mt-0.5 text-xs text-primary-700" aria-hidden="true" />
                       <Link
-                        to={`/admin/tareas?tarea=${tareaVinculada.id}`}
+                        to={`/admin/tareas?tarea=${tareaVinculada.id}&volver=${volverAlAcuerdo(acuerdo.id)}`}
                         title="Abrir esta tarea"
                         className="group flex flex-1 cursor-pointer items-start gap-1 font-semibold leading-snug hover:text-primary-700 hover:underline"
                       >

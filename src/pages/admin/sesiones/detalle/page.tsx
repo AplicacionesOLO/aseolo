@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { formatFechaLarga } from '@/lib/format';
 import { detalleError } from '@/lib/texto';
 import { REUNION_FIJA, esReunionFija } from '@/lib/reunionVirtual';
@@ -37,14 +37,23 @@ const etiquetaFlujo: Record<EstadoSesion, string> = {
 
 export default function AdminSesionDetalle() {
   const { id = '' } = useParams();
+  const [parametros, setParametros] = useSearchParams();
   const { perfil } = useAuth();
   const [detalle, setDetalle] = useState<SesionDetalle | null>(null);
   const [perfiles, setPerfiles] = useState<PerfilAdmin[]>([]);
   const [comites, setComites] = useState<ComiteFila[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
-  const [pestana, setPestana] = useState('agenda');
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
+
+  const pestanaSolicitada = parametros.get('pestana') ?? 'agenda';
+  const pestana = opciones.some((opcion) => opcion.id === pestanaSolicitada) ? pestanaSolicitada : 'agenda';
+  const cambiarPestana = (nueva: string) => {
+    const siguiente = new URLSearchParams(parametros);
+    if (nueva === 'agenda') siguiente.delete('pestana');
+    else siguiente.set('pestana', nueva);
+    setParametros(siguiente, { replace: true });
+  };
 
   const cargar = useCallback(async () => {
     if (!id) return;
@@ -208,10 +217,10 @@ export default function AdminSesionDetalle() {
             opcion.id === 'agenda' ? detalle.puntos.length : opcion.id === 'asistencia' ? detalle.asistentes.length : opcion.id === 'acuerdos' ? detalle.acuerdos.length : undefined,
         }))}
         activa={pestana}
-        onCambiar={setPestana}
+        onCambiar={cambiarPestana}
       />
 
-      {pestana === 'agenda' ? <AgendaPanel sesionId={sesion.id} puntos={detalle.puntos} onRefresh={refrescar} /> : null}
+      {pestana === 'agenda' ? <AgendaPanel sesionId={sesion.id} puntos={detalle.puntos} perfiles={perfiles} onRefresh={refrescar} /> : null}
       {pestana === 'asistencia' ? (
         <AsistentesPanel
           sesionId={sesion.id}

@@ -49,8 +49,20 @@ export default function AdminMinutas() {
   const [cargando, setCargando] = useState(true);
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
   const [error, setError] = useState('');
-  const [pestana, setPestana] = useState<'minuta' | 'acuerdos' | 'acta'>('minuta');
+  const [pestanaFija, setPestanaFija] = useState<'minuta' | 'acuerdos' | 'acta'>('minuta');
   const [filtro, setFiltro] = useState<FiltroMinuta>('todas');
+
+  const pestanaSolicitada = parametros.get('pestana');
+  // La pestaña vive en la dirección para poder volver exactamente al mismo lugar.
+  const pestana: 'minuta' | 'acuerdos' | 'acta' =
+    pestanaSolicitada === 'acuerdos' || pestanaSolicitada === 'acta' ? pestanaSolicitada : pestanaFija;
+  const cambiarPestana = (nueva: 'minuta' | 'acuerdos' | 'acta') => {
+    setPestanaFija(nueva);
+    const siguiente = new URLSearchParams(parametros);
+    if (nueva === 'minuta') siguiente.delete('pestana');
+    else siguiente.set('pestana', nueva);
+    setParametros(siguiente, { replace: true });
+  };
 
   const seleccionadaId = parametros.get('sesion') ?? filas[0]?.sesion.id ?? '';
 
@@ -125,8 +137,9 @@ export default function AdminMinutas() {
   const seleccionar = (id: string) => {
     const siguiente = new URLSearchParams(parametros);
     siguiente.set('sesion', id);
+    siguiente.delete('pestana');
     setParametros(siguiente, { replace: true });
-    setPestana('minuta');
+    setPestanaFija('minuta');
   };
 
   const refrescar = useCallback(async () => {
@@ -301,7 +314,7 @@ export default function AdminMinutas() {
                     <button
                       key={opcion.id}
                       type="button"
-                      onClick={() => setPestana(opcion.id)}
+                      onClick={() => cambiarPestana(opcion.id)}
                       aria-pressed={pestana === opcion.id}
                       className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                         pestana === opcion.id
