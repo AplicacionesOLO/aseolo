@@ -32,17 +32,20 @@ export default function PuntoTareasVinculadas({
   tareas,
   tareasDeAcuerdos,
   vinculadas,
+  vinculadasEnSesion,
   onCambio,
 }: {
   puntoId: string;
   tareas: TareaFila[];
   tareasDeAcuerdos: AcuerdoTareaResumen[];
   vinculadas: string[];
+  vinculadasEnSesion: Record<string, string[]>;
   onCambio: () => Promise<void>;
 }) {
   const ubicacion = useLocation();
   const [modalAbierto, setModalAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState('');
+  const [mostrarVinculadasEnSesion, setMostrarVinculadasEnSesion] = useState(false);
   const [seleccionadas, setSeleccionadas] = useState<string[]>([]);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
@@ -65,10 +68,21 @@ export default function PuntoTareasVinculadas({
 
   const derivadas = useMemo(() => new Set(tareasDeAcuerdos.map((tarea) => tarea.id)), [tareasDeAcuerdos]);
 
+  // Tareas que todavía no están en la agenda de la reunión (ni acá ni en otro punto).
+  const ocultasPorVinculo = useMemo(
+    () =>
+      tareas.filter(
+        (tarea) =>
+          Boolean(vinculadasEnSesion[tarea.id]) && !vinculadas.includes(tarea.id) && !derivadas.has(tarea.id),
+      ).length,
+    [tareas, vinculadasEnSesion, vinculadas, derivadas],
+  );
+
   const disponibles = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
     return tareas
       .filter((tarea) => !vinculadas.includes(tarea.id) && !derivadas.has(tarea.id))
+      .filter((tarea) => mostrarVinculadasEnSesion || !vinculadasEnSesion[tarea.id])
       .filter(
         (tarea) =>
           texto === '' ||
@@ -77,11 +91,12 @@ export default function PuntoTareasVinculadas({
           tarea.comiteNombre.toLowerCase().includes(texto) ||
           tarea.responsableNombre.toLowerCase().includes(texto),
       );
-  }, [tareas, vinculadas, derivadas, busqueda]);
+  }, [tareas, vinculadas, vinculadasEnSesion, derivadas, busqueda, mostrarVinculadasEnSesion]);
 
   const abrirModal = () => {
     setSeleccionadas([]);
     setBusqueda('');
+    setMostrarVinculadasEnSesion(false);
     setError('');
     setModalAbierto(true);
   };
@@ -252,16 +267,41 @@ export default function PuntoTareasVinculadas({
             />
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-background-100 px-3 py-2">
+            <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-snug text-foreground-600">
+              <i className="ri-filter-3-line mt-0.5 text-xs text-primary-700" aria-hidden="true" />
+              {mostrarVinculadasEnSesion
+                ? 'Se ven todas las tareas, incluidas las que ya están en la agenda.'
+                : 'Ves solo las tareas que faltan ubicar en la agenda de esta reunión.'}
+            </p>
+            {ocultasPorVinculo > 0 ? (
+              <button
+                type="button"
+                onClick={() => setMostrarVinculadasEnSesion((actual) => !actual)}
+                aria-pressed={mostrarVinculadasEnSesion}
+                className="flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-background-50 px-2.5 py-1 text-[10px] font-bold text-foreground-700 transition-colors hover:bg-primary-100 hover:text-primary-900"
+              >
+                <i className={mostrarVinculadasEnSesion ? 'ri-eye-off-line text-xs' : 'ri-eye-line text-xs'} aria-hidden="true" />
+                {mostrarVinculadasEnSesion
+                  ? 'Ocultar las ya vinculadas'
+                  : `Ver ${ocultasPorVinculo} ya vinculada${ocultasPorVinculo === 1 ? '' : 's'}`}
+              </button>
+            ) : null}
+          </div>
+
           {disponibles.length === 0 ? (
             <p className="rounded-xl border-2 border-dashed border-foreground-950/10 px-4 py-8 text-center text-xs text-foreground-500">
               {tareas.length === 0
                 ? 'Todavía no hay tareas creadas.'
-                : 'No quedan tareas para vincular con esta búsqueda.'}
+                : ocultasPorVinculo > 0 && !mostrarVinculadasEnSesion
+                  ? 'Este punto ya tiene todo lo que quedaba por ubicar. Si querés reutilizar una tarea de otro punto, tocá "Ver ya vinculadas".'
+                  : 'No quedan tareas para vincular con esta búsqueda.'}
             </p>
           ) : (
             <ul className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
               {disponibles.map((tarea) => {
                 const activa = seleccionadas.includes(tarea.id);
+                const enOtrosPuntos = vinculadasEnSesion[tarea.id] ?? [];
                 return (
                   <li key={tarea.id}>
                     <button
@@ -285,6 +325,17 @@ export default function PuntoTareasVinculadas({
                         <span className="flex flex-wrap items-center gap-1.5">
                           <span className="text-xs font-bold leading-snug text-foreground-950">{tarea.titulo}</span>
                           <EtiquetaEstado estado={tarea.estado} textoPersonalizado={etiquetasEstado[tarea.estado]} />
+                          {enOtrosPuntos.length > 0 ? (
+                            <span
+                              title={`Ya está en: ${enOtrosPuntos.join(', ')}`}
+                              className="flex max-w-[200px] items-center gap-1 rounded-full bg-secondary-100 px-1.5 py-0.5 text-[9px] font-bold text-secondary-900"
+                            >
+                              <i className="ri-link-m shrink-0 text-[10px]" aria-hidden="true" />
+                              <span className="truncate">
+                                Ya en {enOtrosPuntos.length === 1 ? enOtrosPuntos[0] : `${enOtrosPuntos.length} puntos`}
+                              </span>
+                            </span>
+                          ) : null}
                         </span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-semibold text-foreground-500">
                           <span>{tarea.codigo || 'Sin código'}</span>

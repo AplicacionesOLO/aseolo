@@ -133,6 +133,21 @@ export default function AgendaPanel({
     return manuales.length + tareasDeAcuerdos(puntoId).filter((tarea) => !manuales.includes(tarea.id)).length;
   };
 
+  // Tareas que ya están vinculadas a otros puntos de esta misma reunión (para no repetirlas por error).
+  const vinculosEnSesion = (puntoIdActual: string): Record<string, string[]> => {
+    const mapa: Record<string, string[]> = {};
+    Object.entries(vinculos).forEach(([otroPuntoId, tareaIds]) => {
+      if (otroPuntoId === puntoIdActual) return;
+      const tituloPunto = puntos.find((punto) => punto.id === otroPuntoId)?.titulo ?? 'otro punto';
+      tareaIds.forEach((tareaId) => {
+        const lista = mapa[tareaId] ?? [];
+        if (!lista.includes(tituloPunto)) lista.push(tituloPunto);
+        mapa[tareaId] = lista;
+      });
+    });
+    return mapa;
+  };
+
   // Si el ponente guardado no está en la lista de personas, lo conservamos como opción propia.
   const ponenteFueraDeLista =
     formulario.ponente.trim() !== '' &&
@@ -293,6 +308,7 @@ export default function AgendaPanel({
                     tareas={tareas}
                     tareasDeAcuerdos={tareasDeAcuerdos(punto.id)}
                     vinculadas={vinculos[punto.id] ?? []}
+                    vinculadasEnSesion={vinculosEnSesion(punto.id)}
                     onCambio={actualizarVinculos}
                   />
                 )

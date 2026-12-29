@@ -149,6 +149,18 @@ async function llamarOpenAI(clave: string, sistema: string, usuario: string) {
   if (!respuesta.ok) {
     const detalle = await respuesta.text();
     console.error('OpenAI error', respuesta.status, detalle);
+    if (respuesta.status === 401 || respuesta.status === 403) {
+      throw new Error('OpenAI rechazó la clave. Revisá que el secreto OPENAI_API_KEY esté vigente y bien copiado, sin espacios.');
+    }
+    if (respuesta.status === 429) {
+      throw new Error('OpenAI rechazó la solicitud por límite de uso o por falta de saldo. Revisá el saldo y el método de pago de la cuenta.');
+    }
+    if (respuesta.status === 404) {
+      throw new Error('El modelo configurado no está disponible para esta cuenta de OpenAI.');
+    }
+    if (respuesta.status >= 500) {
+      throw new Error('OpenAI está teniendo problemas en este momento. Probá de nuevo en unos minutos.');
+    }
     throw new Error(`El servicio de IA respondió con error ${respuesta.status}.`);
   }
 
