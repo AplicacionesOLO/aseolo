@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Modal from '@/components/base/Modal';
+import { descargarAgendaPdf } from '@/lib/agendaPdf';
 import type { PerfilAdmin } from '@/services/adminOrganizacionService';
 import { listarTareas, listarVinculosPuntoTareas, type TareaFila } from '@/services/adminTareasService';
 import {
@@ -8,8 +9,10 @@ import {
   guardarPunto,
   type AcuerdoFila,
   type AcuerdoTareaResumen,
+  type AsistenteFila,
   type EstadoDecision,
   type PuntoAgenda,
+  type SesionFila,
 } from '@/services/adminSesionesService';
 import PuntoTareasVinculadas from '@/pages/admin/sesiones/components/PuntoTareasVinculadas';
 import {
@@ -33,18 +36,22 @@ const formularioVacio = {
 };
 
 export default function AgendaPanel({
-  sesionId,
+  sesion,
   puntos,
   perfiles,
   acuerdos,
+  asistentes = [],
   onRefresh,
 }: {
-  sesionId: string;
+  sesion: SesionFila;
   puntos: PuntoAgenda[];
   perfiles: PerfilAdmin[];
   acuerdos: AcuerdoFila[];
+  asistentes?: AsistenteFila[];
   onRefresh: () => Promise<void>;
 }) {
+  const sesionId = sesion.id;
+  const [descargando, setDescargando] = useState(false);
   const ubicacion = useLocation();
   const [puntoConTareas, setPuntoConTareas] = useState<string | null>(null);
   const [tareas, setTareas] = useState<TareaFila[] | null>(null);
@@ -215,6 +222,19 @@ export default function AgendaPanel({
     }
   };
 
+  const descargarAgenda = async () => {
+    setDescargando(true);
+    setError('');
+    try {
+      await descargarAgendaPdf({ sesion, puntos, asistentes });
+    } catch (errorCapturado) {
+      console.error(errorCapturado);
+      setError('No pudimos generar el PDF de la agenda. Intentá de nuevo.');
+    } finally {
+      setDescargando(false);
+    }
+  };
+
   const confirmarEliminar = async () => {
     if (!paraEliminar) return;
     setEliminando(true);
@@ -234,9 +254,19 @@ export default function AgendaPanel({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-foreground-700">{puntos.length} puntos en la agenda</p>
-        <BotonPrimario type="button" icono="ri-add-line" onClick={abrirNuevo}>
-          Agregar punto
-        </BotonPrimario>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <BotonSecundario
+            type="button"
+            icono={descargando ? 'ri-loader-4-line animate-spin' : 'ri-file-pdf-2-line'}
+            onClick={() => void descargarAgenda()}
+            disabled={descargando}
+          >
+            {descargando ? 'Generando PDF…' : 'Descargar PDF'}
+          </BotonSecundario>
+          <BotonPrimario type="button" icono="ri-add-line" onClick={abrirNuevo}>
+            Agregar punto
+          </BotonPrimario>
+        </div>
       </div>
 
       {error ? <AvisoError mensaje={error} /> : null}

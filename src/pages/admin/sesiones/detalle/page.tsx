@@ -221,7 +221,7 @@ export default function AdminSesionDetalle() {
       />
 
       {pestana === 'agenda' ? (
-        <AgendaPanel sesionId={sesion.id} puntos={detalle.puntos} perfiles={perfiles} acuerdos={detalle.acuerdos} onRefresh={refrescar} />
+        <AgendaPanel sesion={sesion} puntos={detalle.puntos} perfiles={perfiles} acuerdos={detalle.acuerdos} asistentes={detalle.asistentes} onRefresh={refrescar} />
       ) : null}
       {pestana === 'asistencia' ? (
         <AsistentesPanel
