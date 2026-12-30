@@ -644,3 +644,280 @@ export async function convertirAcuerdoEnTarea(
 
   return tareaId;
 }
+
+export type ModoSesionCopia = 'copiar' | 'mover';
+
+export interface ContenidoSesion {
+  puntos: number;
+  asistentes: number;
+  acuerdos: number;
+  tareas: number;
+}
+
+export interface OpcionesCopiaSesion {
+  puntos: boolean;
+  asistentes: boolean;
+  acuerdos: boolean;
+  tareas: boolean;
+  modo: ModoSesionCopia;
+}
+
+export interface ResultadoCopiaSesion {
+  destinoId: string;
+  modo: ModoSesionCopia;
+  puntos: number;
+  asistentes: number;
+  acuerdos: number;
+  tareas: number;
+}
+
+/** Cuenta cuánto contenido tiene una sesión, para mostrar el detalle antes de copiarlo. */
+export async function contarContenidoSesion(sesionId: string): Promise<ContenidoSesion> {
+  const [puntos, asistentes, acuerdos, tareas] = await Promise.all([
+    supabase.from('puntos_agenda').select('id', { count: 'exact', head: true }).eq('sesion_id', sesionId),
+    supabase.from('asistentes').select('id', { count: 'exact', head: true }).eq('sesion_id', sesionId),
+    supabase.from('acuerdos').select('id', { count: 'exact', head: true }).eq('sesion_id', sesionId),
+    supabase.from('tareas').select('id', { count: 'exact', head: true }).eq('sesion_origen_id', sesionId),
+  ]);
+
+  return {
+    puntos: puntos.count ?? 0,
+    asistentes: asistentes.count ?? 0,
+    acuerdos: acuerdos.count ?? 0,
+    tareas: tareas.count ?? 0,
+  };
+}
+
+/**
+ * Pasa el contenido de una sesión a otra, ya sea copiándolo (la sesión original queda
+ * intacta) o moviéndolo (el contenido se traslada y la original queda sin él).
+ * Los acuerdos copiados vuelven a quedar pendientes y sin votos.
+ */
+export async function copiarContenidoSesion(
+  origenId: string,
+  destinoId: string,
+  opciones: OpcionesCopiaSesion,
+): Promise<ResultadoCopiaSesion> {
+  if (!origenId || !destinoId) throw new Error('Falta indicar la sesión de origen y la de destino.');
+  if (origenId === destinoId) throw new Error('La sesión de destino tiene que ser distinta de la de origen.');
+
+  const mover = opciones.modo === 'mover';
+  const resultado: ResultadoCopiaSesion = {
+    destinoId,
+    modo: opciones.modo,
+    puntos: 0,
+    asistentes: 0,
+    acuerdos: 0,
+    tareas: 0,
+  };
+
+  // 1. Puntos del orden del día (se guarda el mapa de ids para reenganchar los acuerdos).
+  const mapaPuntos = new Map<string, string>();
+  if (opciones.puntos) {
+    const { data: origenPuntos, error: errorPuntos } = await supabase
+      .from('puntos_agenda')
+      .select('id, titulo, descripcion, ponente')
+      .eq('sesion_id', origenId)
+      .order('orden', { ascending: true });
+    if (errorPuntos) throw new Error(errorPuntos.message);
+
+    const { data: ultimoPunto, error: errorOrden } = await supabase
+      .from('puntos_agenda')
+      .select('orden')
+      .eq('sesion_id', destinoId)
+      .order('orden', { ascending: false })
+      .limit(1);
+    if (errorOrden) throw new Error(errorOrden.message);
+
+    let orden = aNumero(((ultimoPunto ?? []) as Fila[])[0]?.orden, 0);
+
+    for (const punto of (origenPuntos ?? []) as Fila[]) {
+      orden += 1;
+      const puntoId = texto(punto.id);
+
+      if (mover) {
+        const { error } = await supabase
+          .from('puntos_agenda')
+          .update({ sesion_id: destinoId, orden })
+          .eq('id', puntoId);
+        if (error) throw new Error(error.message);
+        mapaPuntos.set(puntoId, puntoId);
+      } else {
+        const { data: creado, error } = await supabase
+          .from('puntos_agenda')
+          .insert({
+            sesion_id: destinoId,
+            orden,
+            titulo: texto(punto.titulo),
+            descripcion: texto(punto.descripcion) || null,
+            ponente: texto(punto.ponente) || null,
+            estado_decision: 'pendiente',
+          })
+          .select('id')
+          .maybeSingle();
+        if (error) throw new Error(error.message);
+        const nuevoId = texto((creado as Fila | null)?.id);
+        if (nuevoId) mapaPuntos.set(puntoId, nuevoId);
+      }
+      resultado.puntos += 1;
+    }
+  }
+
+  // 2. Convocados: siempre se agregan a la sesión de destino con la asistencia en blanco.
+  if (opciones.asistentes) {
+    const { data: origenAsistentes, error: errorAsistentes } = await supabase
+      .from('asistentes')
+      .select('perfil_id, nombre_externo, cargo, tipo')
+      .eq('sesion_id', origenId);
+    if (errorAsistentes) throw new Error(errorAsistentes.message);
+
+    const { data: destinoAsistentes, error: errorDestino } = await supabase
+      .from('asistentes')
+      .select('perfil_id, nombre_externo')
+      .eq('sesion_id', destinoId);
+    if (errorDestino) throw new Error(errorDestino.message);
+
+    const filasDestino = (destinoAsistentes ?? []) as Fila[];
+    const perfilesDestino = new Set(filasDestino.map((fila) => texto(fila.perfil_id)).filter(Boolean));
+    const nombresDestino = new Set(
+      filasDestino.map((fila) => normalizarNombre(texto(fila.nombre_externo))).filter(Boolean),
+    );
+
+    const faltantes = ((origenAsistentes ?? []) as Fila[]).filter((fila) => {
+      const perfilId = texto(fila.perfil_id);
+      if (perfilId) return !perfilesDestino.has(perfilId);
+      const nombre = normalizarNombre(texto(fila.nombre_externo));
+      return nombre !== '' && !nombresDestino.has(nombre);
+    });
+
+    if (faltantes.length > 0) {
+      const { error } = await supabase.from('asistentes').insert(
+        faltantes.map((fila) => ({
+          sesion_id: destinoId,
+          perfil_id: (fila.perfil_id as string | null) ?? null,
+          nombre_externo: texto(fila.nombre_externo) || null,
+          cargo: texto(fila.cargo) || null,
+          tipo: texto(fila.tipo, 'asociado'),
+          presente: false,
+        })),
+      );
+      if (error) throw new Error(error.message);
+      resultado.asistentes = faltantes.length;
+    }
+  }
+
+  // 3. Acuerdos (se guarda el mapa de ids para reenganchar las tareas).
+  const mapaAcuerdos = new Map<string, string>();
+  if (opciones.acuerdos) {
+    const { data: origenAcuerdos, error: errorAcuerdos } = await supabase
+      .from('acuerdos')
+      .select('id, punto_agenda_id, texto, responsable_id, fecha_limite')
+      .eq('sesion_id', origenId)
+      .order('created_at', { ascending: true });
+    if (errorAcuerdos) throw new Error(errorAcuerdos.message);
+
+    for (const acuerdo of (origenAcuerdos ?? []) as Fila[]) {
+      const acuerdoId = texto(acuerdo.id);
+      const puntoOrigen = texto(acuerdo.punto_agenda_id);
+      const puntoDestino = puntoOrigen ? mapaPuntos.get(puntoOrigen) ?? null : null;
+
+      if (mover) {
+        const { error } = await supabase
+          .from('acuerdos')
+          .update({ sesion_id: destinoId, punto_agenda_id: puntoDestino })
+          .eq('id', acuerdoId);
+        if (error) throw new Error(error.message);
+        mapaAcuerdos.set(acuerdoId, acuerdoId);
+      } else {
+        const { data: creado, error } = await supabase
+          .from('acuerdos')
+          .insert({
+            sesion_id: destinoId,
+            punto_agenda_id: puntoDestino,
+            texto: texto(acuerdo.texto),
+            estado_decision: 'pendiente',
+            votos_a_favor: 0,
+            votos_en_contra: 0,
+            abstenciones: 0,
+            responsable_id: (acuerdo.responsable_id as string | null) ?? null,
+            fecha_limite: (acuerdo.fecha_limite as string | null) ?? null,
+          })
+          .select('id')
+          .maybeSingle();
+        if (error) throw new Error(error.message);
+        const nuevoId = texto((creado as Fila | null)?.id);
+        if (nuevoId) mapaAcuerdos.set(acuerdoId, nuevoId);
+      }
+      resultado.acuerdos += 1;
+    }
+  }
+
+  // 4. Tareas nacidas en esta sesión, con sus responsables.
+  if (opciones.tareas) {
+    const { data: origenTareas, error: errorTareas } = await supabase
+      .from('tareas')
+      .select('id, titulo, descripcion, comite_id, responsable_id, prioridad, estado, fecha_limite, acuerdo_origen_id, etiquetas, orden')
+      .eq('sesion_origen_id', origenId)
+      .order('created_at', { ascending: true });
+    if (errorTareas) throw new Error(errorTareas.message);
+
+    const tareasFilas = (origenTareas ?? []) as Fila[];
+
+    if (mover) {
+      const ids = tareasFilas.map((fila) => texto(fila.id)).filter(Boolean);
+      if (ids.length > 0) {
+        const { error } = await supabase.from('tareas').update({ sesion_origen_id: destinoId }).in('id', ids);
+        if (error) throw new Error(error.message);
+        resultado.tareas = ids.length;
+      }
+    } else {
+      const semilla = Date.now().toString().slice(-6);
+
+      for (let indice = 0; indice < tareasFilas.length; indice += 1) {
+        const fila = tareasFilas[indice];
+        const acuerdoOrigen = texto(fila.acuerdo_origen_id);
+
+        const { data: creada, error } = await supabase
+          .from('tareas')
+          .insert({
+            codigo: `T-${semilla}${indice + 1}`,
+            titulo: texto(fila.titulo),
+            descripcion: texto(fila.descripcion) || null,
+            comite_id: (fila.comite_id as string | null) ?? null,
+            responsable_id: (fila.responsable_id as string | null) ?? null,
+            prioridad: texto(fila.prioridad, 'media'),
+            estado: texto(fila.estado, 'pendiente'),
+            fecha_limite: (fila.fecha_limite as string | null) ?? null,
+            etiquetas: (Array.isArray(fila.etiquetas) ? fila.etiquetas : []) as string[],
+            orden: aNumero(fila.orden),
+            sesion_origen_id: destinoId,
+            acuerdo_origen_id: acuerdoOrigen ? mapaAcuerdos.get(acuerdoOrigen) ?? null : null,
+          })
+          .select('id')
+          .maybeSingle();
+        if (error) throw new Error(error.message);
+
+        const nuevaTareaId = texto((creada as Fila | null)?.id);
+        resultado.tareas += 1;
+
+        if (!nuevaTareaId) continue;
+
+        const { data: responsables, error: errorResponsables } = await supabase
+          .from('tarea_responsables')
+          .select('perfil_id')
+          .eq('tarea_id', texto(fila.id));
+        if (errorResponsables) throw new Error(errorResponsables.message);
+
+        const perfilesIds = ((responsables ?? []) as Fila[]).map((item) => texto(item.perfil_id)).filter(Boolean);
+        if (perfilesIds.length > 0) {
+          const { error: errorInsert } = await supabase
+            .from('tarea_responsables')
+            .insert(perfilesIds.map((perfilId) => ({ tarea_id: nuevaTareaId, perfil_id: perfilId })));
+          if (errorInsert) throw new Error(errorInsert.message);
+        }
+      }
+    }
+  }
+
+  return resultado;
+}

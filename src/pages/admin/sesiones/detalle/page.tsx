@@ -17,6 +17,7 @@ import AsistentesPanel from '@/pages/admin/sesiones/components/AsistentesPanel';
 import MinutaPanel from '@/pages/admin/sesiones/components/MinutaPanel';
 import AcuerdosPanel from '@/pages/admin/sesiones/components/AcuerdosPanel';
 import ActaPanel from '@/pages/admin/sesiones/components/ActaPanel';
+import CopiarSesionModal from '@/pages/admin/sesiones/components/CopiarSesionModal';
 
 const opciones = [
   { id: 'agenda', etiqueta: 'Agenda', icono: 'ri-list-ordered' },
@@ -45,6 +46,7 @@ export default function AdminSesionDetalle() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
+  const [copiando, setCopiando] = useState(false);
 
   const pestanaSolicitada = parametros.get('pestana') ?? 'agenda';
   const pestana = opciones.some((opcion) => opcion.id === pestanaSolicitada) ? pestanaSolicitada : 'agenda';
@@ -158,20 +160,34 @@ export default function AdminSesionDetalle() {
             </div>
           </div>
           {puedeAvanzar ? (
+            <div className="flex shrink-0 flex-col items-stretch gap-2">
+              <button
+                type="button"
+                onClick={() => void avanzar()}
+                disabled={cambiandoEstado}
+                className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-accent-400 px-4 py-2.5 text-xs font-bold text-foreground-950 transition-colors hover:bg-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <i className={cambiandoEstado ? 'ri-loader-4-line animate-spin text-sm' : 'ri-arrow-right-circle-line text-sm'} aria-hidden="true" />
+                {etiquetaFlujo[sesion.estado]}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCopiando(true)}
+                className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-background-50/10 px-4 py-2 text-xs font-bold text-background-50 transition-colors hover:bg-background-50/20"
+              >
+                <i className="ri-file-copy-line text-sm" aria-hidden="true" />
+                Copiar a otra sesión
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={() => void avanzar()}
-              disabled={cambiandoEstado}
-              className="flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-accent-400 px-4 py-2.5 text-xs font-bold text-foreground-950 transition-colors hover:bg-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
+              onClick={() => setCopiando(true)}
+              className="flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-background-50/10 px-4 py-2 text-xs font-bold text-background-50 transition-colors hover:bg-background-50/20"
             >
-              <i className={cambiandoEstado ? 'ri-loader-4-line animate-spin text-sm' : 'ri-arrow-right-circle-line text-sm'} aria-hidden="true" />
-              {etiquetaFlujo[sesion.estado]}
+              <i className="ri-file-copy-line text-sm" aria-hidden="true" />
+              Copiar a otra sesión
             </button>
-          ) : (
-            <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-background-50/10 px-3 py-2 text-xs font-bold text-background-50/70">
-              <i className="ri-checkbox-circle-line text-sm" aria-hidden="true" />
-              Ciclo completado
-            </span>
           )}
         </div>
         {sesion.resumen ? <p className="mt-3 max-w-3xl text-sm leading-relaxed text-background-50/70">{sesion.resumen}</p> : null}
@@ -258,6 +274,15 @@ export default function AdminSesionDetalle() {
           onRefresh={refrescar}
         />
       ) : null}
+
+      <CopiarSesionModal
+        abierto={copiando}
+        origen={sesion}
+        onCerrar={() => setCopiando(false)}
+        onTerminado={() => {
+          void refrescar();
+        }}
+      />
     </div>
   );
 }

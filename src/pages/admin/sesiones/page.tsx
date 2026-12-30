@@ -30,6 +30,7 @@ import {
   EtiquetaEstado,
   Selector,
 } from '@/pages/admin/components/ui';
+import CopiarSesionModal from '@/pages/admin/sesiones/components/CopiarSesionModal';
 
 const formularioVacio: EntradaSesion = {
   titulo: '',
@@ -60,6 +61,7 @@ export default function AdminSesiones() {
   const [formulario, setFormulario] = useState<EntradaSesion>(formularioVacio);
   const [guardando, setGuardando] = useState(false);
   const [errorFormulario, setErrorFormulario] = useState('');
+  const [copiando, setCopiando] = useState<SesionFila | null>(null);
 
   const cargar = async () => {
     setCargando(true);
@@ -246,6 +248,15 @@ export default function AdminSesiones() {
                 ) : null}
                 <button
                   type="button"
+                  onClick={() => setCopiando(fila)}
+                  className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-accent-100 px-3 py-1.5 text-[11px] font-bold text-accent-900 hover:bg-accent-200"
+                  title="Pasar la agenda, los acuerdos y las tareas a otra sesión"
+                >
+                  <i className="ri-file-copy-line text-sm" aria-hidden="true" />
+                  Copiar
+                </button>
+                <button
+                  type="button"
                   onClick={() => abrirEdicion(fila)}
                   className="ml-auto flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-foreground-600 hover:bg-background-200"
                   aria-label={`Editar ${fila.titulo}`}
@@ -337,6 +348,15 @@ export default function AdminSesiones() {
           </div>
         </div>
       </Modal>
+
+      <CopiarSesionModal
+        abierto={copiando !== null}
+        origen={copiando}
+        onCerrar={() => setCopiando(null)}
+        onTerminado={() => {
+          void cargar();
+        }}
+      />
     </div>
   );
 }
