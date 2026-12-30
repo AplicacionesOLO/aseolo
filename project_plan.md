@@ -169,6 +169,8 @@ Los cargos de la junta directiva (Presidencia, Vicepresidencia, Tesorería, Secr
 - **Formato del acta**: `ACTA No. XX-AAAA`, tipo de reunión, ASOCIACIÓN SOLIDARISTA DE ASEOLO, párrafo de apertura en estilo notarial, lista de asistencia, invitados, orden del día con el desarrollo y el acuerdo de cada punto, cierre con la hora de finalización y firmas de Presidencia y Secretaría.
 - **Numeración**: correlativo por año (se propone el siguiente número al generar y se puede ajustar).
 - **Descarga**: archivo Word (.docx) con el mismo formato, generado en el navegador.
+- **Reprogramación**: el botón **Reprogramar sesión** (lista de sesiones y cabecera de la sesión) hace todo en un paso: crea la sesión nueva con la agenda, los convocados, los acuerdos y las tareas, y deja la original con el estado `no_realizada` para registrar que no hubo quórum, con la nueva fecha anotada en su resumen. El estado `no_realizada` se agregó al tipo `estado_sesion`.
+- **Copia entre sesiones**: el botón **Copiar** permite pasar el contenido a una sesión nueva o existente, en modo copiar o mover, con selección de qué incluir.
 - **Videollamada fija de la Junta**: Google Meet `https://meet.google.com/eak-ofgs-awk`, con marcación al +506 4010 2450 (PIN 754 825 244 3028) y números alternos. Es el enlace por defecto de las sesiones nuevas y el detalle de la sesión muestra el enlace, la zona horaria y las opciones de marcación. Los datos viven en `src/lib/reunionVirtual.ts`.
 - **Seguridad**: RLS solo para roles internos (`fn_es_interno()`); el acta conserva una copia congelada de la lista de asistentes del día.
 

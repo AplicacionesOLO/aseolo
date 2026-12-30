@@ -32,6 +32,7 @@ const NOMBRE_ESTADO: Record<string, string> = {
   en_curso: 'En curso',
   cerrada: 'Cerrada',
   aprobada: 'Aprobada',
+  no_realizada: 'No realizada por falta de quórum',
 };
 
 const NOMBRE_DECISION: Record<string, string> = {

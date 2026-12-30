@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { aNumero } from '@/lib/format';
 
 export type TipoSesion = 'junta_directiva' | 'asamblea' | 'comite';
-export type EstadoSesion = 'programada' | 'en_curso' | 'cerrada' | 'aprobada';
+export type EstadoSesion = 'programada' | 'en_curso' | 'cerrada' | 'aprobada' | 'no_realizada';
 export type EstadoDecision = 'pendiente' | 'aprobado' | 'rechazado';
 export type TipoVoto = 'a_favor' | 'en_contra' | 'abstencion';
 
@@ -102,7 +102,7 @@ function tipoSesion(valor: unknown): TipoSesion {
 }
 
 function estadoSesion(valor: unknown): EstadoSesion {
-  const permitidos: EstadoSesion[] = ['programada', 'en_curso', 'cerrada', 'aprobada'];
+  const permitidos: EstadoSesion[] = ['programada', 'en_curso', 'cerrada', 'aprobada', 'no_realizada'];
   return permitidos.includes(valor as EstadoSesion) ? (valor as EstadoSesion) : 'programada';
 }
 
@@ -211,11 +211,26 @@ export async function actualizarEstadoSesion(id: string, estado: EstadoSesion): 
     .from('sesiones')
     .update({
       estado,
-      cerrada_en: estado === 'cerrada' ? new Date().toISOString() : null,
+      cerrada_en: estado === 'cerrada' || estado === 'no_realizada' ? new Date().toISOString() : null,
       aprobada_en: estado === 'aprobada' ? new Date().toISOString() : null,
     })
     .eq('id', id);
   if (error) throw new Error(error.message);
+}
+
+/** Marca la sesión como no realizada y deja registrado el motivo al inicio del resumen. */
+export async function marcarSesionNoRealizada(sesionId: string, nota: string): Promise<void> {
+  const { data, error } = await supabase.from('sesiones').select('resumen').eq('id', sesionId).maybeSingle();
+  if (error) throw new Error(error.message);
+
+  const resumenPrevio = texto((data as Fila | null)?.resumen).trim();
+  const resumen = [nota.trim(), resumenPrevio].filter(Boolean).join('\n\n');
+
+  const { error: errorUpdate } = await supabase
+    .from('sesiones')
+    .update({ estado: 'no_realizada', cerrada_en: new Date().toISOString(), resumen: resumen || null })
+    .eq('id', sesionId);
+  if (errorUpdate) throw new Error(errorUpdate.message);
 }
 
 export async function obtenerSesionDetalle(id: string): Promise<SesionDetalle | null> {
@@ -920,4 +935,63 @@ export async function copiarContenidoSesion(
   }
 
   return resultado;
+}
+
+export interface EntradaReprogramacion {
+  titulo: string;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+}
+
+export interface ResultadoReprogramacion extends ResultadoCopiaSesion {
+  origenId: string;
+}
+
+/**
+ * Reprograma una sesión en un solo paso: crea la nueva con la misma agenda, los
+ * convocados, los acuerdos y las tareas, y deja la original marcada como no
+ * realizada por falta de quórum.
+ */
+export async function reprogramarSesion(
+  origen: SesionFila,
+  entrada: EntradaReprogramacion,
+): Promise<ResultadoReprogramacion> {
+  const destinoId = await guardarSesion({
+    titulo: entrada.titulo.trim(),
+    tipo: origen.tipo,
+    comiteId: origen.comiteId,
+    fecha: entrada.fecha,
+    horaInicio: entrada.horaInicio,
+    horaFin: entrada.horaFin,
+    lugar: origen.lugar,
+    enlaceVirtual: origen.enlaceVirtual,
+    estado: 'programada',
+    quorumRequerido: origen.quorumRequerido,
+    resumen: '',
+  });
+
+  if (!destinoId) throw new Error('No pudimos crear la sesión reprogramada.');
+
+  let copia: ResultadoCopiaSesion;
+  try {
+    copia = await copiarContenidoSesion(origen.id, destinoId, {
+      puntos: true,
+      asistentes: true,
+      acuerdos: true,
+      tareas: true,
+      modo: 'copiar',
+    });
+  } catch (errorCapturado) {
+    const detalle = errorCapturado instanceof Error ? errorCapturado.message : 'Error desconocido.';
+    throw new Error(`Creamos la sesión reprogramada, pero no se pudo pasar el contenido. ${detalle}`);
+  }
+
+  const hora = entrada.horaInicio ? ` a las ${entrada.horaInicio.slice(0, 5)}` : '';
+  await marcarSesionNoRealizada(
+    origen.id,
+    `No realizada por falta de quórum. Reprogramada para el ${entrada.fecha}${hora}.`,
+  );
+
+  return { ...copia, origenId: origen.id };
 }

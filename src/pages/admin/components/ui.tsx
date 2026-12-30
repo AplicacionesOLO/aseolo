@@ -79,6 +79,7 @@ const tonosEstado: Record<string, string> = {
   en_curso: 'bg-secondary-100 text-secondary-900',
   cerrada: 'bg-foreground-100 text-foreground-700',
   aprobada: 'bg-accent-100 text-accent-900',
+  no_realizada: 'bg-secondary-200 text-secondary-950',
   aprobado: 'bg-accent-100 text-accent-900',
   rechazada: 'bg-secondary-200 text-secondary-950',
   rechazado: 'bg-secondary-200 text-secondary-950',
@@ -106,6 +107,7 @@ const etiquetasEstado: Record<string, string> = {
   abstencion: 'Abstención',
   junta_directiva: 'Junta directiva',
   directorio: 'Directorio',
+  no_realizada: 'No realizada',
 };
 
 export function EtiquetaEstado({ estado, textoPersonalizado }: { estado: string; textoPersonalizado?: string }) {

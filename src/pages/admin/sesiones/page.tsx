@@ -31,6 +31,7 @@ import {
   Selector,
 } from '@/pages/admin/components/ui';
 import CopiarSesionModal from '@/pages/admin/sesiones/components/CopiarSesionModal';
+import ReprogramarSesionModal from '@/pages/admin/sesiones/components/ReprogramarSesionModal';
 
 const formularioVacio: EntradaSesion = {
   titulo: '',
@@ -62,6 +63,7 @@ export default function AdminSesiones() {
   const [guardando, setGuardando] = useState(false);
   const [errorFormulario, setErrorFormulario] = useState('');
   const [copiando, setCopiando] = useState<SesionFila | null>(null);
+  const [reprogramando, setReprogramando] = useState<SesionFila | null>(null);
 
   const cargar = async () => {
     setCargando(true);
@@ -142,6 +144,7 @@ export default function AdminSesiones() {
   };
 
   const avanzarEstado = async (fila: SesionFila) => {
+    if (fila.estado === 'no_realizada') return;
     const indice = flujo.indexOf(fila.estado);
     const siguiente = flujo[Math.min(indice + 1, flujo.length - 1)];
     if (siguiente === fila.estado) return;
@@ -172,6 +175,7 @@ export default function AdminSesiones() {
           { id: 'programada', etiqueta: `Programadas (${filas.filter((f) => f.estado === 'programada').length})` },
           { id: 'en_curso', etiqueta: `En curso (${filas.filter((f) => f.estado === 'en_curso').length})` },
           { id: 'cerrada', etiqueta: `Cerradas (${filas.filter((f) => f.estado === 'cerrada').length})` },
+          { id: 'no_realizada', etiqueta: `No realizadas (${filas.filter((f) => f.estado === 'no_realizada').length})` },
           { id: 'aprobada', etiqueta: `Aprobadas (${filas.filter((f) => f.estado === 'aprobada').length})` },
         ] as Array<{ id: 'todas' | EstadoSesion; etiqueta: string }>).map((opcion) => (
           <button
@@ -236,7 +240,7 @@ export default function AdminSesiones() {
                   <i className="ri-book-open-line text-sm" aria-hidden="true" />
                   Abrir sesión
                 </Link>
-                {fila.estado !== 'aprobada' ? (
+                {fila.estado !== 'aprobada' && fila.estado !== 'no_realizada' ? (
                   <button
                     type="button"
                     onClick={() => void avanzarEstado(fila)}
@@ -244,6 +248,17 @@ export default function AdminSesiones() {
                   >
                     <i className="ri-arrow-right-circle-line text-sm" aria-hidden="true" />
                     Pasar a {flujo[Math.min(flujo.indexOf(fila.estado) + 1, flujo.length - 1)] === 'en_curso' ? 'en curso' : flujo[Math.min(flujo.indexOf(fila.estado) + 1, flujo.length - 1)]}
+                  </button>
+                ) : null}
+                {fila.estado !== 'aprobada' && fila.estado !== 'no_realizada' ? (
+                  <button
+                    type="button"
+                    onClick={() => setReprogramando(fila)}
+                    className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-primary-100 px-3 py-1.5 text-[11px] font-bold text-primary-800 hover:bg-primary-200"
+                    title="Crear la sesión nueva y marcar esta como no realizada por falta de quórum"
+                  >
+                    <i className="ri-calendar-check-line text-sm" aria-hidden="true" />
+                    Reprogramar
                   </button>
                 ) : null}
                 <button
@@ -353,6 +368,15 @@ export default function AdminSesiones() {
         abierto={copiando !== null}
         origen={copiando}
         onCerrar={() => setCopiando(null)}
+        onTerminado={() => {
+          void cargar();
+        }}
+      />
+
+      <ReprogramarSesionModal
+        abierto={reprogramando !== null}
+        origen={reprogramando}
+        onCerrar={() => setReprogramando(null)}
         onTerminado={() => {
           void cargar();
         }}

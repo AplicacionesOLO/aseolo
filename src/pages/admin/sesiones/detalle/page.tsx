@@ -18,6 +18,7 @@ import MinutaPanel from '@/pages/admin/sesiones/components/MinutaPanel';
 import AcuerdosPanel from '@/pages/admin/sesiones/components/AcuerdosPanel';
 import ActaPanel from '@/pages/admin/sesiones/components/ActaPanel';
 import CopiarSesionModal from '@/pages/admin/sesiones/components/CopiarSesionModal';
+import ReprogramarSesionModal from '@/pages/admin/sesiones/components/ReprogramarSesionModal';
 
 const opciones = [
   { id: 'agenda', etiqueta: 'Agenda', icono: 'ri-list-ordered' },
@@ -34,6 +35,7 @@ const etiquetaFlujo: Record<EstadoSesion, string> = {
   en_curso: 'Cerrar sesión',
   cerrada: 'Aprobar sesión',
   aprobada: 'Aprobada',
+  no_realizada: 'No realizada',
 };
 
 export default function AdminSesionDetalle() {
@@ -47,6 +49,7 @@ export default function AdminSesionDetalle() {
   const [error, setError] = useState('');
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
   const [copiando, setCopiando] = useState(false);
+  const [reprogramando, setReprogramando] = useState(false);
 
   const pestanaSolicitada = parametros.get('pestana') ?? 'agenda';
   const pestana = opciones.some((opcion) => opcion.id === pestanaSolicitada) ? pestanaSolicitada : 'agenda';
@@ -94,7 +97,7 @@ export default function AdminSesionDetalle() {
   const avanzar = async () => {
     if (!detalle) return;
     const indice = flujo.indexOf(detalle.sesion.estado);
-    if (indice >= flujo.length - 1) return;
+    if (indice < 0 || indice >= flujo.length - 1) return;
     setCambiandoEstado(true);
     try {
       await actualizarEstadoSesion(detalle.sesion.id, flujo[indice + 1]);
@@ -127,7 +130,7 @@ export default function AdminSesionDetalle() {
 
   const { sesion } = detalle;
   const indice = flujo.indexOf(sesion.estado);
-  const puedeAvanzar = indice < flujo.length - 1;
+  const puedeAvanzar = indice >= 0 && indice < flujo.length - 1;
   const presentesSesion = detalle.asistentes.filter((asistente) => asistente.presente).length;
 
   return (
@@ -159,8 +162,8 @@ export default function AdminSesionDetalle() {
               {sesion.lugar ? <span className="flex items-center gap-1"><i className="ri-map-pin-line text-sm" aria-hidden="true" />{sesion.lugar}</span> : null}
             </div>
           </div>
-          {puedeAvanzar ? (
-            <div className="flex shrink-0 flex-col items-stretch gap-2">
+          <div className="flex shrink-0 flex-col items-stretch gap-2">
+            {puedeAvanzar ? (
               <button
                 type="button"
                 onClick={() => void avanzar()}
@@ -170,25 +173,27 @@ export default function AdminSesionDetalle() {
                 <i className={cambiandoEstado ? 'ri-loader-4-line animate-spin text-sm' : 'ri-arrow-right-circle-line text-sm'} aria-hidden="true" />
                 {etiquetaFlujo[sesion.estado]}
               </button>
+            ) : null}
+            {sesion.estado !== 'aprobada' && sesion.estado !== 'no_realizada' ? (
               <button
                 type="button"
-                onClick={() => setCopiando(true)}
-                className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-background-50/10 px-4 py-2 text-xs font-bold text-background-50 transition-colors hover:bg-background-50/20"
+                onClick={() => setReprogramando(true)}
+                className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-background-50 px-4 py-2.5 text-xs font-bold text-foreground-950 transition-colors hover:bg-background-100"
+                title="Arma la sesión nueva con todo el contenido y marca esta como no realizada por falta de quórum"
               >
-                <i className="ri-file-copy-line text-sm" aria-hidden="true" />
-                Copiar a otra sesión
+                <i className="ri-calendar-check-line text-sm" aria-hidden="true" />
+                Reprogramar sesión
               </button>
-            </div>
-          ) : (
+            ) : null}
             <button
               type="button"
               onClick={() => setCopiando(true)}
-              className="flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-background-50/10 px-4 py-2 text-xs font-bold text-background-50 transition-colors hover:bg-background-50/20"
+              className="flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-background-50/10 px-4 py-2 text-xs font-bold text-background-50 transition-colors hover:bg-background-50/20"
             >
               <i className="ri-file-copy-line text-sm" aria-hidden="true" />
               Copiar a otra sesión
             </button>
-          )}
+          </div>
         </div>
         {sesion.resumen ? <p className="mt-3 max-w-3xl text-sm leading-relaxed text-background-50/70">{sesion.resumen}</p> : null}
         {sesion.enlaceVirtual ? (
@@ -279,6 +284,15 @@ export default function AdminSesionDetalle() {
         abierto={copiando}
         origen={sesion}
         onCerrar={() => setCopiando(false)}
+        onTerminado={() => {
+          void refrescar();
+        }}
+      />
+
+      <ReprogramarSesionModal
+        abierto={reprogramando}
+        origen={sesion}
+        onCerrar={() => setReprogramando(false)}
         onTerminado={() => {
           void refrescar();
         }}
